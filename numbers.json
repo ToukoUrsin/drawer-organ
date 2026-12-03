@@ -1,6 +1,6 @@
 {
- "measured_at": "2026-12-03T15:35:34.851Z",
- "commit": "1dc4404",
+ "measured_at": "2026-12-03T15:45:49.942Z",
+ "commit": "3a24480",
  "emulator": "avr8js 0.21.1",
  "board": "arduino:avr:uno",
  "arduino_avr_core": "1.8.8",
@@ -16,7 +16,7 @@
   "organ_notes_heard": 933,
   "tone_notes_heard": 450,
   "organ_cpu_pct": 22.6,
-  "organ_timing_max_ms": 2.1,
+  "organ_timing_max_ms": 2.15,
   "minutes_that_fit": 18,
   "songs": 4,
   "seconds_total": 234
@@ -38,10 +38,10 @@
     "cpu_pct": 22.6,
     "timing": {
      "mean_ms": 0.97,
-     "p95_ms": 1.91,
-     "max_ms": 2.04
+     "p95_ms": 1.93,
+     "max_ms": 2.08
     },
-    "emulator_realtime_x": 1.14
+    "emulator_realtime_x": 4.15
    },
    "tone": {
     "notes_heard": 106,
@@ -51,7 +51,7 @@
      "p95_ms": 5.19,
      "max_ms": 5.65
     },
-    "emulator_realtime_x": 2.11
+    "emulator_realtime_x": 2.75
    },
    "notes": [
     [
@@ -1563,10 +1563,10 @@
     "cpu_pct": 22.6,
     "timing": {
      "mean_ms": 0.99,
-     "p95_ms": 1.95,
-     "max_ms": 2.1
+     "p95_ms": 1.96,
+     "max_ms": 2.15
     },
-    "emulator_realtime_x": 0.89
+    "emulator_realtime_x": 3.68
    },
    "tone": {
     "notes_heard": 111,
@@ -1576,7 +1576,7 @@
      "p95_ms": 4.71,
      "max_ms": 5.52
     },
-    "emulator_realtime_x": 2.08
+    "emulator_realtime_x": 2.78
    }
   },
   {
@@ -1595,10 +1595,10 @@
     "cpu_pct": 22.6,
     "timing": {
      "mean_ms": 1,
-     "p95_ms": 1.95,
-     "max_ms": 2.1
+     "p95_ms": 1.93,
+     "max_ms": 2.15
     },
-    "emulator_realtime_x": 0.89
+    "emulator_realtime_x": 3.65
    },
    "tone": {
     "notes_heard": 135,
@@ -1608,7 +1608,7 @@
      "p95_ms": 5.04,
      "max_ms": 5.67
     },
-    "emulator_realtime_x": 2.08
+    "emulator_realtime_x": 2.73
    }
   },
   {
@@ -1627,10 +1627,10 @@
     "cpu_pct": 22.6,
     "timing": {
      "mean_ms": 1.03,
-     "p95_ms": 1.95,
-     "max_ms": 2.1
+     "p95_ms": 1.98,
+     "max_ms": 2.15
     },
-    "emulator_realtime_x": 0.88
+    "emulator_realtime_x": 3.9
    },
    "tone": {
     "notes_heard": 98,
@@ -1640,7 +1640,7 @@
      "p95_ms": 5.38,
      "max_ms": 5.64
     },
-    "emulator_realtime_x": 2.05
+    "emulator_realtime_x": 2.82
    }
   }
  ]
