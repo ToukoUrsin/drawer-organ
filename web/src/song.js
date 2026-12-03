@@ -20,16 +20,18 @@ const fold = (n) => { while (n < LOW) n += 12; while (n > HIGH) n -= 12; return 
 export function midiToNotes(bytes) {
   const midi = new Midi(bytes);
   const notes = [];
+  let drums = 0, folded = 0;
   midi.tracks.forEach((tr, ti) => {
-    if (tr.channel === 9) return;                     // skip General MIDI drums (channel 10)
+    if (tr.channel === 9) { drums += tr.notes.length; return; }   // skip General MIDI drums (channel 10)
     for (const n of tr.notes) {
+      if (n.midi < LOW || n.midi > HIGH) folded++;
       const t0 = Math.round(n.time / TICK_S);
       const t1 = Math.max(t0 + 1, Math.round((n.time + n.duration) / TICK_S));
-      notes.push({ t0, t1, note: fold(n.midi), track: ti, time: n.time });
+      notes.push({ t0, t1, note: fold(n.midi), track: ti, time: n.time, end: n.time + n.duration });
     }
   });
   notes.sort((a, b) => a.t0 - b.t0 || b.note - a.note);
-  return { notes, name: midi.name || '', tracks: midi.tracks.filter(t => t.notes.length).length };
+  return { notes, drums, folded, name: midi.name || '', tracks: midi.tracks.filter(t => t.notes.length).length };
 }
 
 // Give every note one of the four voices. A note goes to a free voice, preferring
@@ -84,22 +86,36 @@ export function encode(placed) {
   return { bytes: Uint8Array.from(out), lengthTicks: now, events: ev };
 }
 
+// The same song from a later tick on (the player uses it to switch firmware without starting over).
+export function encodeFrom(events, fromTick) {
+  const out = [];
+  let now = fromTick;
+  for (const e of events) {
+    if (e.t < fromTick) continue;
+    varint(out, e.t - now); now = e.t;
+    if (e.on) out.push(0x80 | e.v, e.note); else out.push(e.v);
+  }
+  varint(out, 0); out.push(0xff);
+  return Uint8Array.from(out);
+}
+
 // Whole pipeline: MIDI bytes -> song bytes + facts shown on the page.
 export function convert(bytes, maxBytes = Infinity) {
-  const { notes, name, tracks } = midiToNotes(bytes);
-  if (!notes.length) throw new Error('This MIDI file has no notes.');
+  const { notes, drums, folded, name, tracks } = midiToNotes(bytes);
+  if (!notes.length) { const e = new Error(drums ? 'drums only' : 'no notes'); e.code = drums ? 'DRUMS_ONLY' : 'NO_NOTES'; throw e; }
   const { placed, dropped } = allocate(notes);
   let { bytes: song, lengthTicks, events } = encode(placed);
-  let truncatedAt = null;
+  let truncatedAt = null, kept = placed.length;
   if (song.length > maxBytes) {                       // too long for flash: keep the start
     const keep = placed;
     let lo = 0, hi = keep.length;
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (encode(keep.slice(0, mid)).bytes.length <= maxBytes) lo = mid; else hi = mid - 1; }
     ({ bytes: song, lengthTicks, events } = encode(keep.slice(0, lo)));
     truncatedAt = lengthTicks * TICK_S;
+    kept = lo;
   }
   return {
-    song, events, name, tracks,
+    song, events, name, tracks, drums, folded, kept,
     notes: notes.length, placed: placed.length, dropped: dropped.length,
     seconds: lengthTicks * TICK_S, truncatedAt,
   };

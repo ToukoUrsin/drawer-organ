@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Drawer Organ — four voices from one Arduino pin</title>
-<meta name="description" content="Real Arduino Uno firmware that plays four notes at once from one pin and a piezo. Runs on an emulated ATmega328P in your browser. Drop in any MIDI file.">
+<meta name="description" content="Real Arduino Uno firmware that plays four notes at once from one pin and a piezo. Runs on an emulated ATmega328P in your browser. Drop in a MIDI file.">
 <link rel="preload" href="/fonts/Archivo-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="modulepreload" href="/main.js">
 <link rel="stylesheet" href="/style.css">
@@ -57,7 +57,7 @@
 
   <section class="yours" id="yours" aria-labelledby="h2a">
     <h2 id="h2a">Play your own song</h2>
-    <p>Any MIDI file. Your browser turns it into the Uno's song format, drops it into the firmware and plays it on the emulated chip. Then flash the same file to a real Uno.</p>
+    <p>Use a standard MIDI file. Your browser turns it into the Uno's song format, drops it into the firmware and plays it on the emulated chip, then you can flash the same file to a real Uno. Up to four notes sound at once; drum parts are left out, and the page tells you what it changed.</p>
     <label class="drop" id="drop">
       <input type="file" id="file" accept=".mid,.midi,audio/midi,audio/x-midi">
       <span class="drop-in">Drop a <b>.mid</b> file here, or <u>choose one</u></span>
@@ -83,6 +83,8 @@
     <div class="picture">
       <div class="lane-h"><b>Drawer Organ</b><span id="nOrgan"></span></div>
       <canvas class="ticks" id="tOrgan" role="img" aria-label="Every note of the song, coloured by voice"></canvas>
+      <div class="lane-h"><b>Playtune</b><span id="nPt"></span></div>
+      <canvas class="ticks" id="tPt" role="img" aria-label="The notes Playtune played; faint marks are notes it never started"></canvas>
       <div class="lane-h"><b>tone()</b><span id="nTone"></span></div>
       <canvas class="ticks" id="tTone" role="img" aria-label="The notes tone() played; faint marks are notes it never started"></canvas>
       <div class="axis"><span>0:00</span><span id="axisEnd"></span></div>
@@ -103,7 +105,7 @@
       </ol>
       <figure class="schem"><img src="/schematic.svg" alt="Schematic: Uno pin 3 through 100 ohm to the piezo, to ground. Pins 4 to 7 each through 220 ohm to an LED, to ground." width="640" height="360" loading="lazy"></figure>
     </div>
-    <p class="links"><a id="lnkHackster" href="#">Step-by-step guide on Hackster</a><a href="https://github.com/ToukoUrsin/drawer-organ">Code on GitHub</a></p>
+    <p class="links"><a id="lnkHackster" href="https://www.hackster.io/touko/drawer-organ-four-voices-from-one-arduino-pin-cf7f9f">Step-by-step guide on Hackster</a><a href="https://github.com/ToukoUrsin/drawer-organ">Code on GitHub</a></p>
   </section>
 
   <footer class="foot">

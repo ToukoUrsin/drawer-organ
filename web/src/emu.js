@@ -62,7 +62,7 @@ export class Uno {
     } else this.timers.push(new AVRTimer(this.cpu, timer2Config));
     this.portB = new AVRIOPort(this.cpu, portBConfig);
     this.portD = new AVRIOPort(this.cpu, portDConfig);
-    this.isrVectorWord = isrVectorWord;
+    this.isrVectors = new Set([].concat(isrVectorWord));   // sound interrupt vector(s), for CPU accounting
     this.isrCycles = 0; this.isrCount = 0; this._isrStart = -1;
     // pin 3 (PD3) high-time per 256-cycle bin -> audio
     this.pinHigh = false; this.lastEdge = 0;
@@ -95,9 +95,9 @@ export class Uno {
     this.chunkBin0 = Math.floor(cpu.cycles / BIN);
     this.chunk = new Float32Array(samples);
     const stop = (this.chunkBin0 + samples) * BIN;
-    const vec = this.isrVectorWord, prog = this.program;
+    const vecs = this.isrVectors, prog = this.program;
     while (cpu.cycles < stop) {
-      if (cpu.pc === vec && this._isrStart < 0) this._isrStart = cpu.cycles;
+      if (this._isrStart < 0 && vecs.has(cpu.pc)) this._isrStart = cpu.cycles;
       const isReti = prog[cpu.pc] === 0x9518;
       avrInstruction(cpu);
       cpu.tick();

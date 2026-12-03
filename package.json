@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node tools/build-web.mjs",
     "measure": "node tools/measure.mjs",
-    "test": "node --test tools/"
+    "test": "node --test tools/*.test.mjs"
   },
   "dependencies": {
     "@tonejs/midi": "^2.0.28",

@@ -3,7 +3,7 @@
 import '@wokwi/elements/dist/esm/arduino-uno-element.js';
 import '@wokwi/elements/dist/esm/led-element.js';
 import '@wokwi/elements/dist/esm/buzzer-element.js';
-import { convert, songHeader } from './song.js';
+import { convert, songHeader, encodeFrom, TICK_S } from './song.js';
 import { parseHex, patchSong, toHex, AUDIO_RATE } from './emu.js';
 import numbers from '../../numbers.json';
 import fw from '../../firmware/hex/firmware.json';
@@ -12,6 +12,7 @@ import sources from '../../songs/sources.json';
 const $ = (id) => document.getElementById(id);
 const nf = new Intl.NumberFormat('en-US');
 const clock = (s) => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+const total = (s) => clock(Math.round(s));          // a song's length, rounded the same way everywhere
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const VOICE = ['#D2352B', '#D9A20F', '#2E9444', '#2D5BC9'];
 const SHORT = { 'adeste-fideles': 'O Come, All Ye Faithful', 'first-noel': 'The First Noel', 'it-came-upon': 'It Came Upon the Midnight Clear', 'good-king-wenceslas': 'Good King Wenceslas' };
@@ -101,10 +102,11 @@ const nowS = () => (FILM ? performance.now() / 1000 : ctx.currentTime);
 let pb = null;        // the playback in progress
 let playId = 0;
 
-async function play() {
+async function play(from = 0) {
   const id = ++playId;
   stopAudio();
   setPlaying(true);
+  $('play').dataset.loading = '';
   status('Starting the chip…');
   try {
     ensureAudio();
@@ -114,11 +116,16 @@ async function play() {
     const base = await loadHex(f.hex);
     if (!current) current = await loadPreset('adeste-fideles');
     if (id !== playId) return;
-    const flash = patchSong(base, f.info.song.addr, fw.song_capacity, current.song);
-    const total = current.seconds + 0.4;
-    pb = { id, mode, total, chunks: [], segs: [], leds: [], srcs: [], started: false, ended: false, rendered: 0, nextT: 0, speed: 0 };
-    worker.postMessage({ type: 'load', flash: flash.buffer, isrWord: f.isrWord, seconds: total, id, ahead: 4 }, [flash.buffer]);
+    // switching firmware mid-song: the new firmware gets the rest of the song, from the same tick
+    const fromTick = from > 0.05 && from < current.seconds - 0.2 ? Math.floor(from / TICK_S) : 0;
+    const song = fromTick ? encodeFrom(current.events, fromTick) : current.song;
+    const offset = fromTick * TICK_S;
+    const flash = patchSong(base, f.info.song.addr, fw.song_capacity, song);
+    const len = current.seconds - offset + 0.4;
+    pb = { id, mode, offset, total: len, chunks: [], segs: [], leds: [], srcs: [], started: false, ended: false, rendered: 0, nextT: 0, speed: 0 };
+    worker.postMessage({ type: 'load', flash: flash.buffer, isrWord: f.isrWord, seconds: len, id, ahead: 4 }, [flash.buffer]);
   } catch (e) {
+    delete $('play').dataset.loading;
     setPlaying(false);
     status('Could not start: ' + e.message + '. Reload the page to try again.');
   }
@@ -144,6 +151,7 @@ worker.onmessage = (e) => {
 
 function startPlayback() {
   pb.started = true;
+  delete $('play').dataset.loading;
   document.body.dataset.playing = pb.mode;
   pb.nextT = nowS() + 0.08;
   status(pb.mode === 'organ'
@@ -175,6 +183,7 @@ function stopAudio() {
   if (pb) for (const s of pb.srcs) { try { s.stop(); } catch {} }
   pb = null;
   delete document.body.dataset.playing;
+  delete $('play').dataset.loading;
   setLeds(0);
   $('buzzer').hasSignal = false;
 }
@@ -184,7 +193,7 @@ window.__drawerOrgan = () => ({ audioTime: ctx?.currentTime, state: ctx?.state, 
 function setPlaying(on) {
   $('play').setAttribute('aria-pressed', on ? 'true' : 'false');
   $('play').setAttribute('aria-label', on ? 'Stop' : 'Play');
-  $('playMine').textContent = on ? 'Stop' : 'Play it on the Uno';
+  $('playMine').textContent = on && mine && current === mine ? 'Stop' : 'Play it on the Uno';
 }
 function status(t) { $('status').textContent = t; }
 
@@ -200,9 +209,9 @@ function frame() {
     while (pb.segs.length > 1 && pb.segs[1].at <= now) pb.segs.shift();
     const seg = pb.segs[0];
     if (seg && now - (pb.lastAllow || 0) > 0.5) { pb.lastAllow = now; worker.postMessage({ type: 'allow', upTo: seg.t + Math.max(0, now - seg.at) + 4 }); }
-    if (seg) $('time').textContent = clock(Math.max(0, Math.min(current.seconds, seg.t + Math.max(0, now - seg.at)))) + ' / ' + clock(current.seconds);
+    if (seg) $('time').textContent = clock(Math.max(0, Math.min(Math.round(current.seconds), pb.offset + seg.t + Math.max(0, now - seg.at)))) + ' / ' + total(current.seconds);
     $('buzzer').hasSignal = now >= pb.segs[0]?.at;
-    if (pb.ended && !pb.chunks.length && now > pb.nextT + 0.05) { stop(); $('time').textContent = clock(current.seconds); }
+    if (pb.ended && !pb.chunks.length && now > pb.nextT + 0.05) { stop(); $('time').textContent = total(current.seconds); }
   }
   drawScope();
   requestAnimationFrame(frame);
@@ -248,14 +257,20 @@ for (const b of document.querySelectorAll('.switch button')) {
     if (mode === b.dataset.mode) return;
     mode = b.dataset.mode;
     for (const x of document.querySelectorAll('.switch button')) x.setAttribute('aria-checked', String(x === b));
-    if (pb || $('play').getAttribute('aria-pressed') === 'true') play();
+    if (pb || $('play').getAttribute('aria-pressed') === 'true') play(position());
   });
 }
 function showInPlayer(s) {
   current = s;
   $('songTitle').textContent = s.title;
   $('songMeta').textContent = s.meta;
-  $('time').textContent = '0:00 / ' + clock(s.seconds);
+  $('time').textContent = '0:00 / ' + total(s.seconds);
+}
+// where the song is now (seconds), so a firmware switch carries on from there
+function position() {
+  if (!pb || !pb.started || !pb.segs[0]) return 0;
+  const seg = pb.segs[0];
+  return pb.offset + seg.t + Math.max(0, nowS() - seg.at);
 }
 
 // ---------- your song ----------
@@ -267,9 +282,14 @@ async function useMidi(bytes, name, meta) {
   showError('');
   let c;
   try { c = convert(bytes, fw.song_capacity); }
-  catch { showError('That file could not be read as MIDI. Try a standard .mid file (type 0 or 1).'); return; }
-  if (!c.notes || !c.events) { showError('No notes found in that file.'); return; }
+  catch (e) {
+    showError(e.code === 'DRUMS_ONLY' ? 'That file only has drum notes (MIDI channel 10). Drawer Organ plays pitched notes, so there is nothing for it to play.'
+      : e.code === 'NO_NOTES' ? 'That MIDI file has no notes in it.'
+      : 'That file could not be read as MIDI. Try a standard .mid file (type 0 or 1).');
+    return;
+  }
   mine = { ...c, title: name, meta };
+  setPlaying($('play').getAttribute('aria-pressed') === 'true');
   for (const u of urls) URL.revokeObjectURL(u);
   const base = await loadHex('template');
   const flash = patchSong(base, fw.template.song.addr, fw.song_capacity, c.song);
@@ -280,16 +300,18 @@ async function useMidi(bytes, name, meta) {
   $('dlHex').href = urls[0]; $('dlHex').download = sl + '.hex';
   $('dlH').href = urls[1]; $('dlH').download = 'song.h';
   $('resName').textContent = name;
-  const placedCount = c.notes - c.dropped;
+  const placedCount = c.truncatedAt != null ? c.kept : c.notes - c.dropped;
   $('facts').innerHTML = '';
   const fact = (b, t) => { const s = document.createElement('span'); const bb = document.createElement('b'); bb.textContent = b; s.append(bb, ' ' + t); $('facts').append(s); };
   fact(nf.format(placedCount), placedCount === 1 ? 'note' : 'notes');
-  fact(clock(c.seconds), 'long');
+  fact(total(c.seconds), 'long');
   fact(nf.format(c.song.length), 'of ' + nf.format(fw.song_capacity) + ' bytes');
   fact(String(c.tracks), c.tracks === 1 ? 'track' : 'tracks');
   const notes = [];
-  if (c.dropped) notes.push(nf.format(c.dropped) + ' ' + (c.dropped === 1 ? 'note was' : 'notes were') + ' left out because more than four notes were already sounding.');
-  if (c.truncatedAt != null) notes.push('Only the first ' + clock(c.seconds) + ' fits in the Uno\'s flash.');
+  if (c.dropped) notes.push(nf.format(c.dropped) + ' ' + (c.dropped === 1 ? 'note was' : 'notes were') + ' left out because four notes were already sounding.');
+  if (c.drums) notes.push(nf.format(c.drums) + ' drum ' + (c.drums === 1 ? 'note' : 'notes') + ' (MIDI channel 10) left out: the organ plays pitched notes only.');
+  if (c.folded) notes.push(nf.format(c.folded) + ' ' + (c.folded === 1 ? 'note' : 'notes') + ' outside C1 to C8 moved by octaves into the range the organ plays cleanly.');
+  if (c.truncatedAt != null) notes.push('Only the first ' + total(c.seconds) + ' fits in the Uno\'s flash, so ' + nf.format(c.kept) + ' of the ' + nf.format(c.notes - c.dropped) + ' notes are kept.');
   $('resNote').textContent = notes.join(' ');
   $('resNote').hidden = !notes.length;
   $('result').hidden = false;
@@ -329,8 +351,8 @@ drop.addEventListener('drop', async (e) => {
   }
 }
 $('playMine').addEventListener('click', () => {
-  if ($('play').getAttribute('aria-pressed') === 'true') { stop(); return; }
   if (!mine) return;
+  if ($('play').getAttribute('aria-pressed') === 'true' && current === mine) { stop(); return; }
   showInPlayer(mine);
   document.querySelector('.hero').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
   play();
@@ -340,51 +362,53 @@ $('playMine').addEventListener('click', () => {
 {
   const H = numbers.headline, first = numbers.songs[0];
   const pct = (a, b) => Math.round((100 * a) / b) + '%';
-  $('proofSub').textContent = 'Both firmwares played the same ' + H.songs + ' carols (' + clock(H.seconds_total) + ' of music) on the emulated chip. A note counts as heard when the chip starts it at the right pitch within 6 ms of the time in the MIDI file.';
-  $('nOrgan').textContent = nf.format(first.organ.notes_heard) + ' of ' + nf.format(first.midi_notes) + ' notes';
-  $('nTone').textContent = nf.format(first.tone.notes_heard) + ' of ' + nf.format(first.midi_notes) + ' notes';
-  $('axisEnd').textContent = SHORT[first.id] + ' · ' + clock(first.seconds);
-  const toneCpu = numbers.songs.reduce((s, x) => s + x.tone.cpu_pct, 0) / numbers.songs.length;
-  const toneMax = Math.max(...numbers.songs.map((x) => x.tone.timing.max_ms));
+  $('proofSub').textContent = 'Three firmwares played the same ' + H.songs + ' carols (' + total(H.seconds_total) + ' of music) on the emulated chip: Drawer Organ, Playtune (the best-known multi-voice Arduino library, one timer and one pin per voice) and plain tone(). A note counts as heard when the chip starts it at the right pitch within 6 ms of the time in the MIDI file.';
+  const of = (n) => nf.format(n) + ' of ' + nf.format(first.midi_notes) + ' notes';
+  $('nOrgan').textContent = of(first.organ.notes_heard);
+  $('nPt').textContent = of(first.playtune.notes_heard);
+  $('nTone').textContent = of(first.tone.notes_heard);
+  $('axisEnd').textContent = SHORT[first.id] + ' · ' + total(first.seconds);
+  const avg = (f) => numbers.songs.reduce((s, x) => s + f(x), 0) / numbers.songs.length;
+  const toneCpu = avg((x) => x.tone.cpu_pct);
+  const cpu = (v) => (v < 0.1 ? 'under 0.1%' : v.toFixed(1) + '%');
+  const heardCell = (n) => nf.format(n) + ' (' + pct(n, H.notes_total) + ')';
   const rows = [
-    ['Notes sounding at once', H.voices, H.baseline_voices],
-    ['Notes heard, all ' + H.songs + ' carols', nf.format(H.organ_notes_heard) + ' of ' + nf.format(H.notes_total) + ' (' + pct(H.organ_notes_heard, H.notes_total) + ')', nf.format(H.tone_notes_heard) + ' (' + pct(H.tone_notes_heard, H.notes_total) + ')'],
-    ['Latest note start vs the MIDI file', H.organ_timing_max_ms.toFixed(1) + ' ms', toneMax.toFixed(1) + ' ms'],
-    ['CPU time spent making sound', H.organ_cpu_pct.toFixed(1) + '%', toneCpu < 0.1 ? 'under 0.1%' : toneCpu.toFixed(1) + '%'],
-    ['Firmware size', nf.format(numbers.firmware_flash_bytes.drawer_organ) + ' B', nf.format(numbers.firmware_flash_bytes.tone_baseline) + ' B'],
+    ['Notes sounding at once', H.voices, H.playtune_voices, H.baseline_voices],
+    ['Pins used for sound', 1, H.playtune_pins, 1],
+    ['Notes heard, all ' + H.songs + ' carols (' + nf.format(H.notes_total) + ')', heardCell(H.organ_notes_heard), heardCell(H.playtune_notes_heard), heardCell(H.tone_notes_heard)],
+    ['Latest note start vs the MIDI file', H.organ_timing_max_ms.toFixed(1) + ' ms', H.playtune_timing_max_ms.toFixed(1) + ' ms', H.tone_timing_max_ms.toFixed(1) + ' ms'],
+    ['CPU time spent making sound', cpu(H.organ_cpu_pct), cpu(H.playtune_cpu_pct), cpu(toneCpu)],
+    ['Firmware size', nf.format(numbers.firmware_flash_bytes.drawer_organ) + ' B', nf.format(numbers.firmware_flash_bytes.playtune_baseline) + ' B', nf.format(numbers.firmware_flash_bytes.tone_baseline) + ' B'],
   ];
   const t = $('numTable');
-  t.innerHTML = '<thead><tr><th scope="col"><span class="sr">Measure</span></th><th scope="col">Drawer Organ</th><th scope="col">tone()</th></tr></thead>';
+  t.innerHTML = '<thead><tr><th scope="col"><span class="sr">Measure</span></th><th scope="col">Drawer Organ</th><th scope="col">Playtune</th><th scope="col">tone()</th></tr></thead>';
   const tb = document.createElement('tbody');
-  for (const [k, a, b] of rows) {
+  for (const [k, ...vals] of rows) {
     const tr = document.createElement('tr');
     const th = document.createElement('th'); th.scope = 'row'; th.textContent = k;
-    const ta = document.createElement('td'); ta.textContent = a;
-    const tbb = document.createElement('td'); tbb.className = 'base'; tbb.textContent = b;
-    tr.append(th, ta, tbb); tb.append(tr);
+    tr.append(th);
+    vals.forEach((v, i) => { const td = document.createElement('td'); if (i) td.className = 'base'; td.textContent = v; tr.append(td); });
+    tb.append(tr);
   }
-  const tr = document.createElement('tr');
-  const th = document.createElement('th'); th.scope = 'row'; th.textContent = 'Music that fits in the Uno\'s flash';
-  const td = document.createElement('td'); td.colSpan = 2; td.textContent = 'about ' + H.minutes_that_fit + ' minutes';
-  tr.append(th, td); tb.append(tr);
   t.append(tb);
+  const m = H.minutes_that_fit;
   $('proofFine').innerHTML = '';
-  $('proofFine').append('Measured by tools/measure.mjs on commit ' + numbers.commit + ', running the compiled .hex files on ' + numbers.emulator + ' (Arduino AVR core ' + numbers.arduino_avr_core + '). The tone() version keeps every note the song wants and always plays the highest, the best one voice can do. Songs: ');
+  $('proofFine').append('Drawer Organ\'s song format fits about ' + m.min + ' to ' + m.max + ' minutes of music like these carols in the Uno\'s flash (busiest to sparsest). Measured by tools/measure.mjs on commit ' + numbers.commit + ', running the compiled .hex files on ' + numbers.emulator + ' (Arduino AVR core ' + numbers.arduino_avr_core + '). Playtune is Len Shustek\'s library (MIT), unchanged except two added lines that record each note start; its score gives each note the first free of its 3 voices, like its own converter. The tone() version keeps every note the song wants and always plays the highest, the best one voice can do. Songs: ');
   numbers.songs.forEach((s, i) => { const a = document.createElement('a'); a.href = s.midi_url; a.textContent = SHORT[s.id]; $('proofFine').append(a, i < numbers.songs.length - 1 ? ', ' : ', public domain, from the Mutopia Project.'); });
   drawTicks();
   new ResizeObserver(drawTicks).observe($('tOrgan'));
 }
 function drawTicks() {
   const first = numbers.songs[0];
-  for (const [id, which] of [['tOrgan', 3], ['tTone', 4]]) {
+  for (const [id, which] of [['tOrgan', 3], ['tPt', 5], ['tTone', 4]]) {
     const c = $(id), dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
     if (!w) continue;
     c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
     const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
     const lane = (h - 12) / 4;
     for (const n of first.notes) {
-      const [t, v, , okO, okT] = n;
-      const ok = which === 3 ? okO : okT;
+      const ok = n[which];
+      const [t, v] = n;
       const x = 6 + (t / first.seconds) * (w - 12), y = 6 + v * lane;
       g.fillStyle = ok ? (which === 3 ? VOICE[v] : '#1C1B18') : 'rgba(28,27,24,.13)';
       g.fillRect(Math.round(x), y + 1, 2, lane - 2);

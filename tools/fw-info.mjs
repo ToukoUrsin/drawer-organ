@@ -18,13 +18,14 @@ function textEnd(elf) {              // highest flash address used = end of .tex
   return { etext: g('_etext'), data_start: g('__data_start'), data_end: g('__data_end') };
 }
 const out = { board: 'arduino:avr:uno', arduino_avr_core: core, avr_gcc: gcc, built_at: new Date().toISOString() };
-for (const n of ['DrawerOrgan', 'ToneBaseline', 'template', 'template_tone']) {
+for (const n of ['DrawerOrgan', 'ToneBaseline', 'PlaytuneBaseline', 'template', 'template_tone', 'template_playtune']) {
   const e = '.build/' + n + '.elf';
   const t = textEnd(e);
   const ram = k => { const s = sym(e, k); return s ? { addr: s.addr - 0x800000, size: s.size } : null; };
-  out[n] = { song: sym(e, 'SONG'), isr_timer1_compa: sym(e, '__vector_11'), flash_bytes: t.etext + (t.data_end - t.data_start),
-    ram: { vol: ram('vol'), inc: ram('inc'), toneNote: ram('toneNote') } };
+  out[n] = { song: sym(e, 'SONG') || sym(e, 'SCORE'), isr_timer1_compa: sym(e, '__vector_11'), flash_bytes: t.etext + (t.data_end - t.data_start),
+    ram: { vol: ram('vol'), inc: ram('inc'), toneNote: ram('toneNote'), pt_note_started: ram('pt_note_started') } };
 }
 out.song_capacity = out.template.song.size;
+out.song_capacity_playtune = out.template_playtune.song.size;
 writeFileSync('firmware/hex/firmware.json', JSON.stringify(out, null, 1) + '\n');
 console.log(JSON.stringify(out, null, 1));

@@ -26,7 +26,7 @@ A note counts as heard when the chip starts it at the right pitch within 6 ms of
 - A passive piezo disc (the one inside a dead musical greeting card or toy works)
 - 100 Ω resistor for the piezo
 - 4 LEDs and 4 × 220 Ω resistors (optional, one per voice)
-- Jumper wires and a USB cable
+- Jumper wires, a USB cable and (optional) a small breadboard for the shared GND
 
 ## Step 1: Wire it
 
@@ -61,7 +61,8 @@ ISR(TIMER1_COMPA_vect) {
     subTick = 0;
     ticks++;
   }
-}```
+}
+```
 
 This takes 22.6% of the CPU, measured; the rest is free for reading the song.
 
