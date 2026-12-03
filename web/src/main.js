@@ -362,7 +362,7 @@ $('playMine').addEventListener('click', () => {
 {
   const H = numbers.headline, first = numbers.songs[0];
   const pct = (a, b) => Math.round((100 * a) / b) + '%';
-  $('proofSub').textContent = 'Three firmwares played the same ' + H.songs + ' carols (' + total(H.seconds_total) + ' of music) on the emulated chip: Drawer Organ, Playtune (the best-known multi-voice Arduino library, one timer and one pin per voice) and plain tone(). A note counts as heard when the chip starts it at the right pitch within 6 ms of the time in the MIDI file.';
+  $('proofSub').textContent = 'Three firmwares played the same ' + H.songs + ' carols (' + total(H.seconds_total) + ' of music) on the emulated chip: Drawer Organ, Playtune (the best-known multi-voice Arduino library, one timer and one pin per voice) and plain tone(). A note counts as heard when the chip starts it at the right pitch within ' + numbers.heard_window_ms + ' ms of the time in the MIDI file.';
   const of = (n) => nf.format(n) + ' of ' + nf.format(first.midi_notes) + ' notes';
   $('nOrgan').textContent = of(first.organ.notes_heard);
   $('nPt').textContent = of(first.playtune.notes_heard);

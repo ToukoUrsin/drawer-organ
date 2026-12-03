@@ -5,8 +5,9 @@
 //   - baseline 1: the same song played with Arduino's tone() (one voice)
 //   - baseline 2: the same song played by Playtune (3 voices, one timer and one pin each)
 // and counts, from inside the emulated chip:
-//   notes heard  : a note counts as heard when the chip starts it within 6 ms of when
-//                  the MIDI file says it starts, at the right pitch:
+//   notes heard  : a note counts as heard when the chip starts it within 25 ms of when
+//                  the MIDI file says it starts, at the right pitch (25 ms: wide enough that
+//                  Playtune's slowly drifting clock is not counted against it, see timing):
 //                  Drawer Organ -> the start volume (60) written to that note's voice, vol[v]
 //                  tone()       -> that note written to toneNote (the note tone() is playing)
 //                  Playtune     -> that note written to pt_note_started (Playtune started it)
@@ -24,7 +25,7 @@ const sources = JSON.parse(readFileSync('songs/sources.json', 'utf8'));
 const organHex = parseHex(readFileSync('firmware/hex/template.hex', 'utf8'));
 const toneHex = parseHex(readFileSync('firmware/hex/template_tone.hex', 'utf8'));
 const ptHex = parseHex(readFileSync('firmware/hex/template_playtune.hex', 'utf8'));
-const PEAK = 60, WINDOW_S = 0.006;
+const PEAK = 60, WINDOW_S = 0.025;
 
 function runSong(flash, kind, seconds, isrWord) {
   const u = new Uno(flash, { isrVectorWord: isrWord, pwmFromRegister: kind === 'organ' });
@@ -97,7 +98,7 @@ const bytesPerMin = songs.map(x => x.song_bytes / (x.seconds / 60)).sort((a, b) 
 let commit = process.env.COMMIT || 'uncommitted';
 if (!process.env.COMMIT) try { commit = execSync('git rev-parse --short HEAD').toString().trim() + (execSync('git status --porcelain firmware web/src tools songs').toString().trim() ? '+dirty' : ''); } catch {}
 const numbers = {
-  measured_at: new Date().toISOString(), commit, emulator: 'avr8js ' + avr8jsVersion, board: fw.board,
+  measured_at: new Date().toISOString(), commit, heard_window_ms: WINDOW_S * 1000, emulator: 'avr8js ' + avr8jsVersion, board: fw.board,
   arduino_avr_core: fw.arduino_avr_core,
   firmware_flash_bytes: { drawer_organ: fw.DrawerOrgan.flash_bytes, tone_baseline: fw.ToneBaseline.flash_bytes, playtune_baseline: fw.PlaytuneBaseline.flash_bytes },
   song_capacity_bytes: fw.song_capacity,
