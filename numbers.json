@@ -1,0 +1,162 @@
+{
+ "measured_at": "2026-12-03T15:24:19.168Z",
+ "commit": "uncommitted",
+ "emulator": "avr8js 0.21.1",
+ "board": "arduino:avr:uno",
+ "arduino_avr_core": "1.8.8",
+ "firmware_flash_bytes": {
+  "drawer_organ": 2544,
+  "tone_baseline": 3888
+ },
+ "song_capacity_bytes": 28672,
+ "headline": {
+  "voices": 4,
+  "baseline_voices": 1,
+  "notes_total": 933,
+  "organ_notes_heard": 933,
+  "tone_notes_heard": 472,
+  "organ_cpu_pct": 22.6,
+  "organ_timing_max_ms": 2.1,
+  "minutes_that_fit": 18,
+  "songs": 4,
+  "seconds_total": 234
+ },
+ "songs": [
+  {
+   "id": "adeste-fideles",
+   "title": "Adeste Fideles (O Come, All Ye Faithful), hymn tune, J. F. Wade (1711–1786), SATB",
+   "source": "The Mutopia Project, mutopiaproject.org",
+   "midi_url": "https://www.mutopiaproject.org/ftp/WadeJF/adeste_fideles/adeste_fideles.mid",
+   "license": "Public Domain (as marked by the Mutopia Project)",
+   "seconds": 80,
+   "song_bytes": 1126,
+   "midi_notes": 213,
+   "notes_dropped_by_converter": 0,
+   "organ": {
+    "notes_heard": 213,
+    "max_voices_at_once": 4,
+    "cpu_pct": 22.6,
+    "timing": {
+     "pairs": 213,
+     "mean_ms": 0.97,
+     "p95_ms": 1.91,
+     "max_ms": 2.04
+    },
+    "emulator_realtime_x": 1.47
+   },
+   "tone": {
+    "notes_heard": 116,
+    "cpu_pct": 0,
+    "timing": {
+     "pairs": 58,
+     "mean_ms": 18372.36,
+     "p95_ms": 32004.24,
+     "max_ms": 33499.94
+    },
+    "emulator_realtime_x": 2.87
+   }
+  },
+  {
+   "id": "first-noel",
+   "title": "The First Noel, hymn tune, Traditional (1833), SATB",
+   "source": "The Mutopia Project, mutopiaproject.org",
+   "midi_url": "https://www.mutopiaproject.org/ftp/Traditional/first_noel/first_noel.mid",
+   "license": "Public Domain (as marked by the Mutopia Project)",
+   "seconds": 72,
+   "song_bytes": 1366,
+   "midi_notes": 264,
+   "notes_dropped_by_converter": 0,
+   "organ": {
+    "notes_heard": 264,
+    "max_voices_at_once": 4,
+    "cpu_pct": 22.6,
+    "timing": {
+     "pairs": 264,
+     "mean_ms": 0.99,
+     "p95_ms": 1.95,
+     "max_ms": 2.1
+    },
+    "emulator_realtime_x": 1.29
+   },
+   "tone": {
+    "notes_heard": 132,
+    "cpu_pct": 0,
+    "timing": {
+     "pairs": 66,
+     "mean_ms": 16410.89,
+     "p95_ms": 33998.26,
+     "max_ms": 36003.12
+    },
+    "emulator_realtime_x": 2.88
+   }
+  },
+  {
+   "id": "it-came-upon",
+   "title": "Carol (hymn tune, \"It Came Upon the Midnight Clear\"), R. S. Willis (1819–1900), SATB",
+   "source": "The Mutopia Project, mutopiaproject.org",
+   "midi_url": "https://www.mutopiaproject.org/ftp/WillisRS/carol/carol.mid",
+   "license": "Public Domain (as marked by the Mutopia Project)",
+   "seconds": 48,
+   "song_bytes": 1273,
+   "midi_notes": 250,
+   "notes_dropped_by_converter": 0,
+   "organ": {
+    "notes_heard": 250,
+    "max_voices_at_once": 4,
+    "cpu_pct": 22.6,
+    "timing": {
+     "pairs": 250,
+     "mean_ms": 1,
+     "p95_ms": 1.95,
+     "max_ms": 2.1
+    },
+    "emulator_realtime_x": 1.29
+   },
+   "tone": {
+    "notes_heard": 122,
+    "cpu_pct": 0,
+    "timing": {
+     "pairs": 61,
+     "mean_ms": 11887.05,
+     "p95_ms": 23503.83,
+     "max_ms": 25499.79
+    },
+    "emulator_realtime_x": 2.83
+   }
+  },
+  {
+   "id": "good-king-wenceslas",
+   "title": "Good King Wenceslas, words J. M. Neale (1853), from Hutchins, Carols Old and Carols New",
+   "source": "The Mutopia Project, mutopiaproject.org",
+   "midi_url": "https://www.mutopiaproject.org/ftp/Anonymous/GoodKingWenceslas/GoodKingWenceslas.mid",
+   "license": "Public Domain (as marked by the Mutopia Project)",
+   "seconds": 34,
+   "song_bytes": 1045,
+   "midi_notes": 206,
+   "notes_dropped_by_converter": 0,
+   "organ": {
+    "notes_heard": 206,
+    "max_voices_at_once": 4,
+    "cpu_pct": 22.6,
+    "timing": {
+     "pairs": 206,
+     "mean_ms": 1.03,
+     "p95_ms": 1.95,
+     "max_ms": 2.1
+    },
+    "emulator_realtime_x": 1.29
+   },
+   "tone": {
+    "notes_heard": 102,
+    "cpu_pct": 0,
+    "timing": {
+     "pairs": 51,
+     "mean_ms": 7835.27,
+     "p95_ms": 15999.6,
+     "max_ms": 17000.18
+    },
+    "emulator_realtime_x": 2.86
+   }
+  }
+ ]
+}

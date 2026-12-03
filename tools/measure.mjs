@@ -4,30 +4,32 @@
 //   - Drawer Organ (4 voices, software mixing, one pin)
 //   - the baseline: the same song played with Arduino's tone() (one voice)
 // and counts, from inside the emulated chip:
-//   notes heard  : Drawer Organ -> writes of the start volume (60) to vol[v];
-//                  tone()       -> writes to OCR2A (tone() sets it once per note)
+//   notes heard  : a note counts as heard when the chip starts it within 6 ms of when
+//                  the MIDI file says it starts, at the right pitch:
+//                  Drawer Organ -> the start volume (60) written to that note's voice, vol[v]
+//                  tone()       -> that note written to toneNote (the note tone() is playing)
 //   CPU used     : cycles spent in the sound interrupt / all cycles
 //   max voices   : most voice LEDs (pins 4..7) lit at once
-//   timing       : when each note starts vs when the MIDI file says it should
+//   timing       : how far each heard note's start is from the MIDI file's time
 import { readFileSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
-import { convert, midiToNotes, TICK_S } from '../web/src/song.js';
+import { convert, midiToNotes, allocate } from '../web/src/song.js';
 import { parseHex, patchSong, Uno, F_CPU, AUDIO_RATE, avr8jsVersion } from '../web/src/emu.js';
 
 const fw = JSON.parse(readFileSync('firmware/hex/firmware.json', 'utf8'));
 const sources = JSON.parse(readFileSync('songs/sources.json', 'utf8'));
 const organHex = parseHex(readFileSync('firmware/hex/template.hex', 'utf8'));
 const toneHex = parseHex(readFileSync('firmware/hex/template_tone.hex', 'utf8'));
-const OCR2A = 0xB3, PEAK = 60;
+const PEAK = 60, WINDOW_S = 0.006;
 
 function runSong(flash, kind, seconds, isrWord) {
   const u = new Uno(flash, { isrVectorWord: isrWord });
-  const starts = [];
+  const starts = [];                 // {t, v, n}: v = voice (organ) , n = note (tone)
   if (kind === 'organ') {
     const base = fw.template.ram.vol.addr;
     for (let v = 0; v < 4; v++) u.cpu.writeHooks[base + v] = (val) => { if (val === PEAK) starts.push({ t: u.cpu.cycles / F_CPU, v }); return false; };
   } else {
-    u.cpu.writeHooks[OCR2A] = () => { starts.push({ t: u.cpu.cycles / F_CPU, v: 0 }); return false; };
+    u.cpu.writeHooks[fw.template_tone.ram.toneNote.addr] = (val) => { if (val) starts.push({ t: u.cpu.cycles / F_CPU, n: val }); return false; };
   }
   const total = Math.ceil((seconds + 0.25) * AUDIO_RATE);
   const t0 = performance.now();
@@ -38,17 +40,23 @@ function runSong(flash, kind, seconds, isrWord) {
   return { starts: starts.filter(s => s.t <= seconds + 0.01), cpuPct: 100 * u.isrCycles / u.cpu.cycles, maxVoices, realtimeX: (total / AUDIO_RATE) / wall };
 }
 
-// pair measured starts with the notes the converter placed, voice by voice, in order
-function timing(placed, starts, onlyVoice0) {
-  const errs = [];
-  for (let v = 0; v < 4; v++) {
-    if (onlyVoice0 && v > 0) break;
-    const exp = placed.filter(n => n.voice === v).sort((a, b) => a.t0 - b.t0);
-    const got = starts.filter(s => s.v === v);
-    for (let i = 0; i < Math.min(exp.length, got.length); i++) errs.push(Math.abs(got[i].t - exp[i].time) * 1000);
+// match every note of the song to a start the chip made (same voice for the organ,
+// same pitch for tone()), within WINDOW_S of the MIDI time; each start used once
+function heard(placed, starts, kind) {
+  const used = new Uint8Array(starts.length), errs = [], hit = [];
+  for (const p of [...placed].sort((a, b) => a.time - b.time)) {
+    let best = -1, bestErr = Infinity;
+    for (let i = 0; i < starts.length; i++) {
+      const s = starts[i];
+      if (used[i] || (kind === 'organ' ? s.v !== p.voice : s.n !== p.note)) continue;
+      const e = Math.abs(s.t - p.time);
+      if (e <= WINDOW_S && e < bestErr) { best = i; bestErr = e; }
+      if (s.t > p.time + WINDOW_S) break;
+    }
+    if (best >= 0) { used[best] = 1; errs.push(bestErr * 1000); hit.push(p); }
   }
   errs.sort((a, b) => a - b);
-  return { pairs: errs.length, mean_ms: errs.reduce((s, x) => s + x, 0) / (errs.length || 1), p95_ms: errs[Math.floor(errs.length * 0.95)] ?? null, max_ms: errs[errs.length - 1] ?? null };
+  return { heard: errs.length, hit, timing: { mean_ms: errs.reduce((s, x) => s + x, 0) / (errs.length || 1), p95_ms: errs[Math.floor(errs.length * 0.95)] ?? null, max_ms: errs[errs.length - 1] ?? null } };
 }
 
 const songs = [];
@@ -56,16 +64,19 @@ for (const s of sources) {
   const midi = readFileSync('songs/' + s.file);
   const c = convert(midi, fw.song_capacity);
   // placed notes with voice + exact MIDI time (re-run allocation the same way convert does)
-  const { allocate } = await import('../web/src/song.js');
   const placed = allocate(midiToNotes(midi).notes).placed;
   const organ = runSong(patchSong(organHex, fw.template.song.addr, fw.song_capacity, c.song), 'organ', c.seconds, 22);
   const tone = runSong(patchSong(toneHex, fw.template_tone.song.addr, fw.song_capacity, c.song), 'tone', c.seconds, 14);
+  const ho = heard(placed, organ.starts, 'organ'), ht = heard(placed, tone.starts, 'tone');
   const r = {
     id: s.id, title: s.title, source: s.source, midi_url: s.midi_url, license: s.license,
     seconds: +c.seconds.toFixed(1), song_bytes: c.song.length, midi_notes: c.notes, notes_dropped_by_converter: c.dropped,
-    organ: { notes_heard: organ.starts.length, max_voices_at_once: organ.maxVoices, cpu_pct: +organ.cpuPct.toFixed(1), timing: timing(placed, organ.starts, false), emulator_realtime_x: +organ.realtimeX.toFixed(2) },
-    tone: { notes_heard: tone.starts.length, cpu_pct: +tone.cpuPct.toFixed(1), timing: timing(placed, tone.starts, true), emulator_realtime_x: +tone.realtimeX.toFixed(2) },
+    organ: { notes_heard: ho.heard, max_voices_at_once: organ.maxVoices, cpu_pct: +organ.cpuPct.toFixed(1), timing: ho.timing, emulator_realtime_x: +organ.realtimeX.toFixed(2) },
+    tone: { notes_heard: ht.heard, cpu_pct: +tone.cpuPct.toFixed(2), timing: ht.timing, emulator_realtime_x: +tone.realtimeX.toFixed(2) },
   };
+  // for the page's picture of the first song: every note (time, voice) and whether each firmware played it
+  if (!songs.length) { const ok = (h) => new Set(h); const so = ok(ho.hit), st = ok(ht.hit);
+    r.notes = [...placed].sort((a, b) => a.time - b.time).map(p => [+p.time.toFixed(3), p.voice, p.note, so.has(p) ? 1 : 0, st.has(p) ? 1 : 0]); }
   for (const k of ['organ', 'tone']) for (const m of ['mean_ms', 'p95_ms', 'max_ms']) r[k].timing[m] = r[k].timing[m] == null ? null : +r[k].timing[m].toFixed(2);
   songs.push(r);
   console.log(r.id, 'organ', r.organ.notes_heard, '/', r.midi_notes, 'voices', r.organ.max_voices_at_once, 'cpu', r.organ.cpu_pct, '% | tone', r.tone.notes_heard, 'cpu', r.tone.cpu_pct, '%');
@@ -73,8 +84,8 @@ for (const s of sources) {
 
 const sum = (f) => songs.reduce((s, x) => s + f(x), 0);
 const bytesPerMin = songs.map(x => x.song_bytes / (x.seconds / 60)).sort((a, b) => a - b);
-let commit = 'uncommitted';
-try { commit = execSync('git rev-parse --short HEAD').toString().trim() + (execSync('git status --porcelain firmware web/src tools songs').toString().trim() ? '+dirty' : ''); } catch {}
+let commit = process.env.COMMIT || 'uncommitted';
+if (!process.env.COMMIT) try { commit = execSync('git rev-parse --short HEAD').toString().trim() + (execSync('git status --porcelain firmware web/src tools songs').toString().trim() ? '+dirty' : ''); } catch {}
 const numbers = {
   measured_at: new Date().toISOString(), commit, emulator: 'avr8js ' + avr8jsVersion, board: fw.board,
   arduino_avr_core: fw.arduino_avr_core,

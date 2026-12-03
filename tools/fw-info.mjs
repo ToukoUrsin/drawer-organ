@@ -23,7 +23,7 @@ for (const n of ['DrawerOrgan', 'ToneBaseline', 'template', 'template_tone']) {
   const t = textEnd(e);
   const ram = k => { const s = sym(e, k); return s ? { addr: s.addr - 0x800000, size: s.size } : null; };
   out[n] = { song: sym(e, 'SONG'), isr_timer1_compa: sym(e, '__vector_11'), flash_bytes: t.etext + (t.data_end - t.data_start),
-    ram: { vol: ram('vol'), inc: ram('inc') } };
+    ram: { vol: ram('vol'), inc: ram('inc'), toneNote: ram('toneNote') } };
 }
 out.song_capacity = out.template.song.size;
 writeFileSync('firmware/hex/firmware.json', JSON.stringify(out, null, 1) + '\n');
