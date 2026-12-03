@@ -113,7 +113,7 @@ async function play() {
     const flash = patchSong(base, f.info.song.addr, fw.song_capacity, current.song);
     const total = current.seconds + 0.4;
     pb = { id, mode, total, chunks: [], segs: [], leds: [], srcs: [], started: false, ended: false, rendered: 0, nextT: 0, speed: 0 };
-    worker.postMessage({ type: 'load', flash: flash.buffer, isrWord: f.isrWord, seconds: total, id }, [flash.buffer]);
+    worker.postMessage({ type: 'load', flash: flash.buffer, isrWord: f.isrWord, seconds: total, id, ahead: 4 }, [flash.buffer]);
   } catch (e) {
     setPlaying(false);
     status('Could not start: ' + e.message + '. Reload the page to try again.');
@@ -133,6 +133,7 @@ worker.onmessage = (e) => {
   // wait until enough is ready that playback will not run dry (slow devices)
   const s = Math.max(m.speed, 0.05);
   const need = Math.min(pb.total, s >= 1.2 ? 0.5 : 0.5 + (pb.total - pb.rendered) * (1 / s - 1) * 1.1);
+  if (need > 3.5) worker.postMessage({ type: 'allow', upTo: need + 4 });     // slow device: buffer more first
   if (pb.rendered >= need) startPlayback();
   else status('Warming up the chip… ' + Math.min(99, Math.round((100 * pb.rendered) / need)) + '%');
 };
@@ -170,6 +171,7 @@ function stopAudio() {
 }
 function stop() { playId++; stopAudio(); setPlaying(false); status(''); }
 
+window.__drawerOrgan = () => ({ audioTime: ctx?.currentTime, state: ctx?.state, segs: pb?.segs.length, nextT: pb?.nextT, speed: pb?.speed, rendered: pb?.rendered, queued: pb?.chunks.length });
 function setPlaying(on) {
   $('play').setAttribute('aria-pressed', on ? 'true' : 'false');
   $('play').setAttribute('aria-label', on ? 'Stop' : 'Play');
@@ -188,6 +190,7 @@ function frame() {
     if (bits !== null) setLeds(bits);
     while (pb.segs.length > 1 && pb.segs[1].at <= now) pb.segs.shift();
     const seg = pb.segs[0];
+    if (seg && now - (pb.lastAllow || 0) > 0.5) { pb.lastAllow = now; worker.postMessage({ type: 'allow', upTo: seg.t + Math.max(0, now - seg.at) + 4 }); }
     if (seg) $('time').textContent = clock(Math.max(0, Math.min(current.seconds, seg.t + Math.max(0, now - seg.at)))) + ' / ' + clock(current.seconds);
     $('buzzer').hasSignal = now >= pb.segs[0]?.at;
     if (pb.ended && !pb.chunks.length && now > pb.nextT + 0.05) { stop(); $('time').textContent = clock(current.seconds); }
