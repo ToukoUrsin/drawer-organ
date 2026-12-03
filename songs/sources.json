@@ -1,0 +1,38 @@
+[
+ {
+  "id": "adeste-fideles",
+  "file": "adeste-fideles.mid",
+  "title": "Adeste Fideles (O Come, All Ye Faithful), hymn tune, J. F. Wade (1711–1786), SATB",
+  "midi_url": "https://www.mutopiaproject.org/ftp/WadeJF/adeste_fideles/adeste_fideles.mid",
+  "catalogue": "https://www.mutopiaproject.org/cgibin/make-table.cgi?searchingfor=adeste",
+  "license": "Public Domain (as marked by the Mutopia Project)",
+  "source": "The Mutopia Project, mutopiaproject.org"
+ },
+ {
+  "id": "first-noel",
+  "file": "first-noel.mid",
+  "title": "The First Noel, hymn tune, Traditional (1833), SATB",
+  "midi_url": "https://www.mutopiaproject.org/ftp/Traditional/first_noel/first_noel.mid",
+  "catalogue": "https://www.mutopiaproject.org/cgibin/make-table.cgi?searchingfor=noel",
+  "license": "Public Domain (as marked by the Mutopia Project)",
+  "source": "The Mutopia Project, mutopiaproject.org"
+ },
+ {
+  "id": "it-came-upon",
+  "file": "it-came-upon.mid",
+  "title": "Carol (hymn tune, \"It Came Upon the Midnight Clear\"), R. S. Willis (1819–1900), SATB",
+  "midi_url": "https://www.mutopiaproject.org/ftp/WillisRS/carol/carol.mid",
+  "catalogue": "https://www.mutopiaproject.org/cgibin/make-table.cgi?searchingfor=carol",
+  "license": "Public Domain (as marked by the Mutopia Project)",
+  "source": "The Mutopia Project, mutopiaproject.org"
+ },
+ {
+  "id": "good-king-wenceslas",
+  "file": "good-king-wenceslas.mid",
+  "title": "Good King Wenceslas, words J. M. Neale (1853), from Hutchins, Carols Old and Carols New",
+  "midi_url": "https://www.mutopiaproject.org/ftp/Anonymous/GoodKingWenceslas/GoodKingWenceslas.mid",
+  "catalogue": "https://www.mutopiaproject.org/cgibin/make-table.cgi?searchingfor=wenceslas",
+  "license": "Public Domain (as marked by the Mutopia Project)",
+  "source": "The Mutopia Project, mutopiaproject.org"
+ }
+]

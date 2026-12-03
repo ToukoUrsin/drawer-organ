@@ -1,0 +1,19 @@
+{
+  "name": "drawer-organ",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "node tools/build-web.mjs",
+    "measure": "node tools/measure.mjs",
+    "test": "node --test tools/"
+  },
+  "dependencies": {
+    "@tonejs/midi": "^2.0.28",
+    "avr8js": "^0.21.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}
