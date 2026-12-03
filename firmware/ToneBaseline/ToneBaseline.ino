@@ -5,7 +5,7 @@
   that should be sounding and always plays the highest one ("top-note priority",
   which keeps the melody of most songs).
   Used in the project to compare against Drawer Organ's four voices.
-  Same wiring: pin 3 -> 100 ohm -> piezo -> GND.
+  Same wiring: pin 3 -> 220 ohm -> piezo -> GND.
 */
 #include <avr/pgmspace.h>
 #include "song.h"
