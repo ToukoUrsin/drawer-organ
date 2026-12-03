@@ -48,7 +48,7 @@ See the schematic below. Pin 3 is the only sound pin; the LEDs show which voices
 
 The carol in four parts, with the LEDs flickering one per voice. If not:
 
-- Silent, or one fixed beep: the buzzer is an *active* one (it has its own oscillator). Use a passive piezo disc.
+- Silent, or one fixed beep: the buzzer is an active one (it has its own oscillator). Use a passive piezo disc.
 - Thin bass: a piezo disc is quiet below about 500 Hz. A small speaker through a 220 Ω resistor (keeps the pin under 25 mA) has more bass.
 - Everything an octave low and half speed: the board runs at 8 MHz (3.3 V Pro Mini). The sketch expects 16 MHz.
 - An LED never lights: it is in backwards.
