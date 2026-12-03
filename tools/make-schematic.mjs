@@ -17,8 +17,8 @@ const led = (x0, y, c, label) => {
 };
 // Uno block
 o.push('<rect x="36" y="34" width="150" height="300" rx="8" fill="#FCFCFA" stroke="' + INK + '" stroke-width="2"/>');
-text(111, 186, 'Arduino Uno', 'middle', INK, 15);
-text(111, 205, 'ATmega328P', 'middle', MUTE, 12);
+text(98, 186, 'Arduino Uno', 'middle', INK, 14);
+text(98, 205, 'ATmega328P', 'middle', MUTE, 12);
 const rows = [{ pin: 'D3', y: 70 }, { pin: 'D4', y: 132 }, { pin: 'D5', y: 180 }, { pin: 'D6', y: 228 }, { pin: 'D7', y: 276 }];
 for (const r of rows) text(176, r.y + 4, r.pin, 'end', INK, 13);
 text(111, 324, 'GND', 'middle', INK, 13);
