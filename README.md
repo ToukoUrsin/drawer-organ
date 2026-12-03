@@ -45,7 +45,7 @@ node tools/measure.mjs           # runs all three .hex files on avr8js for every
 - **One pin, four voices.** Timer2 runs a 62.5 kHz fast PWM on pin 3 (OC2B): the piezo can't follow 62.5 kHz, so the PWM duty acts as an 8-bit DAC.
 - **The mixer.** Timer1 fires an interrupt 15,625 times a second. Each time, four 16-bit phase accumulators step forward (one per voice); a voice whose square wave is high adds its volume. The sum goes to `OCR2B`. That's 22.6% of the CPU.
 - **Envelope and LEDs.** Every 64 samples (4.1 ms, the song's tick) each voice's volume decays from attack to sustain, like an organ pipe settling. Pins 4–7 light one LED per sounding voice.
-- **Song format.** A MIDI file becomes a byte stream: a variable-length delay in ticks, then "voice v starts note n" or "voice v stops". A converter assigns notes to the four voices (the free voice nearest in pitch) and drops a note only when four are already sounding. "O Come, All Ye Faithful" is 1,126 bytes for 80 s.
+- **Song format.** A MIDI file becomes a byte stream: a variable-length delay in ticks, then "voice v starts note n" or "voice v stops". A converter assigns notes to the four voices (the free voice nearest in pitch) and drops a note only when four are already sounding (in a bigger chord it keeps the top note and the bass). "O Come, All Ye Faithful" is 1,126 bytes for 80 s.
 - **The web page** patches the song bytes into a prebuilt .hex (the `SONG` array's address comes from the ELF symbol table), so it needs no compiler. It runs the .hex on [avr8js](https://github.com/wokwi/avr8js) in a Web Worker, and plays pin 3's signal through Web Audio.
 
 ```
@@ -87,11 +87,12 @@ Parts: an Arduino Uno (or Nano / Pro Mini at 16 MHz) and its USB cable, a **pass
 
 ## Limits
 
-- Takes standard MIDI files (type 0 or 1). Four voices; a fifth simultaneous note is dropped (none were in these carols). Drum parts (MIDI channel 10) are left out. The page says how many notes it dropped or changed.
+- Takes standard MIDI files (type 0 or 1; type 2 is refused). Four voices: when a chord has more notes than there are free voices, the top note and the bass are kept and inner notes are dropped (none were dropped in these carols). Drum parts (MIDI channel 10) are left out. The page says how many notes it dropped or changed.
 - Square waves only, with a fixed organ-like envelope; no velocity or instruments.
 - Notes outside MIDI 24–108 (C1–C8) are moved by octaves into that range (higher ones would alias at a 15.6 kHz sample rate).
 - Songs up to 28,672 bytes; longer songs keep their start.
 - 22.6% of the CPU goes to sound, so there is less room for other work than with Playtune.
+- On a real pin `tone()` is louder: it switches the pin fully between 0 and 5 V, while one Drawer Organ voice uses 36 to 60 of the 255 PWM steps (four together reach 240). The page turns `tone()` down so both play at about the same loudness for the comparison.
 - On slow phones the emulator may run slower than real time; the page buffers first, then may pause.
 - The page plays a song once; the firmware on a real Uno starts it again after a short pause.
 - Rests longer than about 4.5 minutes are split into shorter waits (the firmware counts a wait in 16 bits).

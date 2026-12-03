@@ -84,11 +84,16 @@ test('a rest longer than the firmware can wait (4.5 min) is split, and the next 
 });
 
 test('notes moved by octaves are counted only if they are played', () => {
-  // a five-note chord: four fit, one (the lowest, MIDI 12, out of range) is dropped
+  // a five-note chord: four fit; the top and the bass are kept, so the bass (MIDI 12, out of range)
+  // is played an octave up and counted as moved, and an inner note is dropped
   const c = convert(makeMidi([[0, 2, 72], [0, 2, 67], [0, 2, 64], [0, 2, 60], [0, 2, 12]]));
   assert.equal(c.dropped, 1);
   assert.equal(c.placed, 4);
-  assert.equal(c.folded, 0);   // the dropped note was the out-of-range one, so nothing was moved
+  assert.equal(c.folded, 1);
+  // when the out-of-range note is the one dropped, it is not counted as moved
+  const d = convert(makeMidi([[0, 4, 72], [0, 4, 67], [0, 4, 64], [0, 4, 60], [1, 2, 12]]));
+  assert.equal(d.dropped, 1);
+  assert.equal(d.folded, 0);
 });
 
 test('starting mid-song restarts the notes already sounding, so a firmware switch has no gap', () => {
@@ -116,4 +121,17 @@ test('a track missing its end event is flagged; fewer tracks than declared is cu
   assert.equal(convert(cut).noEnd, 1);
   const two = m.slice(); two[11] = 2;          // header says 2 tracks, file has 1
   assert.throws(() => convert(two), (e) => e.code === 'TRUNCATED');
+});
+
+test('a chord with more than four notes keeps its top and bass; type 2 files are refused', async () => {
+  const { allocate } = await import('../web/src/song.js');
+  const chord = [67, 64, 60, 55, 52, 48].map((note) => ({ t0: 0, t1: 100, note }));
+  const { placed, dropped } = allocate(chord);
+  const kept = placed.map((n) => n.note).sort((a, b) => a - b);
+  assert.equal(placed.length, 4);
+  assert.equal(dropped.length, 2);
+  assert.ok(kept.includes(48) && kept.includes(67), 'kept ' + kept);
+  const b = new Uint8Array(readFileSync('songs/adeste-fideles.mid'));
+  b[9] = 2;
+  assert.throws(() => midiToNotes(b), (e) => e.code === 'FORMAT');
 });

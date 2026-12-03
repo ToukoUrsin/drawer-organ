@@ -102,6 +102,10 @@ function ensureAudio() {
 }
 
 const worker = new Worker('/worker.js');
+worker.onerror = () => {
+  playId++; stopAudio(); delete $('play').dataset.loading; setPlaying(false);
+  status('Could not start the emulated chip (worker.js did not load). Reload the page to try again.');
+};
 // ?film: for screen capture on a virtual clock. The page's clock drives LEDs and time and the scope
 // reads the rendered samples; no sound plays (the film adds the same audio, rendered offline).
 const FILM = new URLSearchParams(location.search).has('film');
@@ -122,7 +126,7 @@ async function play(from = 0, switching = false) {
     $('play').dataset.loading = '';
     if (current && current === mine) $('playMine').textContent = 'Starting…';
     status('Starting the chip…');
-  }
+  } else status('Loading the ' + (mode === 'organ' ? 'Drawer Organ' : 'tone()') + ' firmware. The old one plays until it takes over…');
   try {
     ensureAudio();
     await ctx.resume();
@@ -332,6 +336,7 @@ async function useMidi(bytes, name, meta) {
     showError(e.code === 'DRUMS_ONLY' ? 'That file only has drum notes (MIDI channel 10). Drawer Organ plays pitched notes, so there is nothing for it to play.'
       : e.code === 'NO_NOTES' ? 'That MIDI file has no notes in it.'
       : e.code === 'SMPTE' ? 'That MIDI file counts time in video frames (SMPTE), not beats. Export it again with normal (PPQ) timing.'
+      : e.code === 'FORMAT' ? 'That is a type 2 MIDI file (several separate songs in one file). Save it as type 0 or 1 and try again.'
       : e.code === 'TRUNCATED' ? 'That MIDI file is cut off before its end (an incomplete download?). Try the file again.'
       : 'That file could not be read as MIDI. Try a standard .mid file (type 0 or 1).');
     return;

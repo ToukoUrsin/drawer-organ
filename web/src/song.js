@@ -25,6 +25,7 @@ export function checkMidi(bytes) {
   if (b.length < 14 || str(0) !== 'MThd') fail('UNREADABLE', 'not a MIDI file');
   if (b[12] & 0x80) fail('SMPTE', 'SMPTE time division');
   const format = (b[8] << 8) | b[9], declared = (b[10] << 8) | b[11];
+  if (format > 1) fail('FORMAT', 'type ' + format + ' MIDI (separate songs in one file)');
   let i = 8 + u32(4), tracks = 0, noEnd = 0;
   while (i + 8 <= b.length) {
     const len = u32(i + 4);
@@ -66,7 +67,10 @@ export function midiToNotes(bytes) {
 // Give every note one of the four voices. A note goes to a free voice, preferring
 // the voice whose last note was closest in pitch (keeps melodic lines together).
 // If all four are busy, the note is dropped and counted: one pin, four voices, no more.
+// When a chord has more notes than free voices, its top note and its bass go first, so the
+// melody and the root survive and inner notes are the ones dropped.
 export function allocate(notes) {
+  notes = bassFirstWhenFull(notes);
   const busyUntil = new Array(VOICES).fill(-1);
   const lastNote = [72, 64, 55, 48];                  // start like a choir: S, A, T, B
   const placed = [], dropped = [];
@@ -90,6 +94,22 @@ export function allocate(notes) {
     prev[best] = q;
   }
   return { placed, dropped };
+}
+
+function bassFirstWhenFull(notes) {
+  const out = [], busy = [];
+  for (let i = 0; i < notes.length; ) {
+    let j = i; while (j < notes.length && notes[j].t0 === notes[i].t0) j++;
+    const group = notes.slice(i, j);                 // sorted highest first
+    const t0 = notes[i].t0;
+    for (let k = busy.length - 1; k >= 0; k--) if (busy[k] <= t0) busy.splice(k, 1);
+    const free = VOICES - busy.length;
+    if (group.length > free && group.length > 2) group.splice(1, 0, group.pop());   // highest, lowest, then the rest
+    for (const n of group.slice(0, Math.max(0, free))) busy.push(n.t1);
+    out.push(...group);
+    i = j;
+  }
+  return out;
 }
 
 function varint(out, d) {
