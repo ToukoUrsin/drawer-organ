@@ -160,4 +160,5 @@ table.num td[colspan] { color: var(--ink); }
   table.num td { font-size: 13px; padding-right: 8px; }
   table.num th { font-size: 14px; }
 }
+@media (max-width: 760px) { .now .meta { white-space: normal; } }
 @media (max-width: 420px) { .top nav { gap: 12px; font-size: 13.5px; } .top nav a { padding: 12px 0; } }

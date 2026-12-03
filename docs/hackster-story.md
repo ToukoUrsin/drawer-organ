@@ -23,6 +23,8 @@ On 4 public-domain carols (234 s of music, 933 notes), measured inside the emula
 
 A note counts as started on time when the chip starts it at the right pitch within 25 ms of its time in the MIDI file. This is read from the emulated chip's memory, not recorded with a microphone. Playtune (Len Shustek's library, MIT) runs unchanged apart from two added lines that record each note start; its score gives each note the first free of its 3 voices and drops it when all 3 are busy. Its timing drifts later through a song, shown in the timing row rather than counted as missed notes. The `tone()` sketch is the strongest one-voice version: it tracks every note the song wants and always plays the highest. Drawer Organ trades CPU (22.6%, the rest is free) for the fourth voice on a single pin. Its song format fits about 15 to 33 minutes of music like these carols in the Uno's flash.
 
+The carols are four-part hymns, so the count mostly shows what a fourth voice buys: Playtune's 202 missing notes are the ones its 3 voices had no room for. Music with more than four parts at once loses notes on Drawer Organ too, and the page tells you how many when you load a file.
+
 ## What you need
 
 - Arduino Uno (or a Nano / Pro Mini: any ATmega328P at 16 MHz) and its USB cable

@@ -24,19 +24,26 @@ export function checkMidi(bytes) {
   const u32 = (i) => ((b[i] << 24) >>> 0) + (b[i + 1] << 16) + (b[i + 2] << 8) + b[i + 3];
   if (b.length < 14 || str(0) !== 'MThd') fail('UNREADABLE', 'not a MIDI file');
   if (b[12] & 0x80) fail('SMPTE', 'SMPTE time division');
-  let i = 8 + u32(4), tracks = 0;
+  const format = (b[8] << 8) | b[9], declared = (b[10] << 8) | b[11];
+  let i = 8 + u32(4), tracks = 0, noEnd = 0;
   while (i + 8 <= b.length) {
     const len = u32(i + 4);
     if (i + 8 + len > b.length) fail('TRUNCATED', 'file is cut off');
-    if (str(i) === 'MTrk') tracks++;
+    if (str(i) === 'MTrk') {
+      tracks++;
+      // every track should end with the End of Track event (FF 2F 00); a file cut and re-saved may not
+      if (len < 3 || b[i + 8 + len - 3] !== 0xff || b[i + 8 + len - 2] !== 0x2f) noEnd++;
+    }
     i += 8 + len;
   }
   if (!tracks) fail('TRUNCATED', 'no complete track');
+  if (tracks < declared) fail('TRUNCATED', 'fewer tracks than the header says');
+  return { format, noEnd };
 }
 
 // Parse MIDI bytes into a flat, sorted list of notes {t0, t1 (ticks), note, track}.
 export function midiToNotes(bytes) {
-  checkMidi(bytes);
+  const { format, noEnd } = checkMidi(bytes);
   const midi = new Midi(bytes);
   const notes = [];
   let drums = 0, folded = 0;
@@ -51,7 +58,9 @@ export function midiToNotes(bytes) {
     }
   });
   notes.sort((a, b) => a.t0 - b.t0 || b.note - a.note);
-  return { notes, drums, folded, name: midi.name || '', tracks: midi.tracks.filter(t => t.notes.length).length };
+  // a type-0 file is one track even when it holds several channels (the parser splits them by channel)
+  const tracks = format === 0 ? 1 : midi.tracks.filter(t => t.notes.length).length;
+  return { notes, drums, folded, noEnd, name: midi.name || '', tracks };
 }
 
 // Give every note one of the four voices. A note goes to a free voice, preferring
@@ -136,7 +145,7 @@ export function encodeFrom(events, fromTick) {
 
 // Whole pipeline: MIDI bytes -> song bytes + facts shown on the page.
 export function convert(bytes, maxBytes = Infinity) {
-  const { notes, drums, name, tracks } = midiToNotes(bytes);
+  const { notes, drums, name, tracks, noEnd } = midiToNotes(bytes);
   if (!notes.length) { const e = new Error(drums ? 'drums only' : 'no notes'); e.code = drums ? 'DRUMS_ONLY' : 'NO_NOTES'; throw e; }
   const { placed, dropped } = allocate(notes);
   const folded = placed.filter(n => n.moved).length;   // count only notes that are played
@@ -151,7 +160,7 @@ export function convert(bytes, maxBytes = Infinity) {
     kept = lo;
   }
   return {
-    song, events, name, tracks, drums, folded, kept,
+    song, events, name, tracks, drums, folded, kept, noEnd,
     notes: notes.length, placed: placed.length, dropped: dropped.length,
     seconds: lengthTicks * TICK_S, truncatedAt,
   };

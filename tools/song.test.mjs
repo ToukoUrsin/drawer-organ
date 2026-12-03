@@ -99,3 +99,21 @@ test('starting mid-song restarts the notes already sounding, so a firmware switc
   assert.deepEqual(first, [60, 64]);
   assert.ok(ev.some((e) => e.note === 72 && e.t === Math.round(0.5 / TICK_S) - from));
 });
+
+test('carols have proper track ends; a type-0 file counts as one track', () => {
+  for (const s of sources) assert.equal(convert(midi(s)).noEnd, 0);
+  const c = convert(makeMidi([[0, 1, 60], [0, 1, 64]]));
+  assert.equal(c.tracks, 1);
+  assert.equal(c.noEnd, 0);
+});
+
+test('a track missing its end event is flagged; fewer tracks than declared is cut off', () => {
+  const m = makeMidi([[0, 1, 60], [1, 1, 62]]);
+  // drop the final FF 2F 00 and fix the track length
+  const cut = m.slice(0, m.length - 3);
+  const len = ((cut[18] << 24) >>> 0) + (cut[19] << 16) + (cut[20] << 8) + cut[21] - 3;
+  cut[18] = len >>> 24; cut[19] = (len >> 16) & 255; cut[20] = (len >> 8) & 255; cut[21] = len & 255;
+  assert.equal(convert(cut).noEnd, 1);
+  const two = m.slice(); two[11] = 2;          // header says 2 tracks, file has 1
+  assert.throws(() => convert(two), (e) => e.code === 'TRUNCATED');
+});

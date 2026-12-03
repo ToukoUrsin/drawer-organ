@@ -21,6 +21,8 @@ On the same 4 public-domain carols (234 s of music, 933 notes), measured inside 
 
 A note counts as *started on time* when the chip starts it at the right pitch within 25 ms of its time in the MIDI file. This is read from the emulated chip's memory (the moment the firmware starts the note), not recorded with a microphone. Drawer Organ's song format fits about 15 to 33 minutes of music like these carols in the Uno's flash (busiest to sparsest song).
 
+The carols are four-part hymns, so the count mostly shows what a fourth voice buys: Playtune's 202 missing notes are the ones its 3 voices had no room for. Music with more than four parts at once loses notes on Drawer Organ too, and the page tells you how many when you load a file.
+
 The two baselines:
 - **Playtune** (Len Shustek, MIT) is the best-known way to get chords out of an Uno: each voice gets its own hardware timer and its own pin, so an Uno has 3 voices on 3 pins (and loses `millis()`, because the third voice takes Timer0). It uses almost no CPU. It is vendored unchanged in `firmware/PlaytuneBaseline/` except two added lines that record each note start for the measurement. The score gives each note the first free voice, like Playtune's own converter; a note is dropped when all 3 are busy. Its timing drifts later through a song (its note clock runs slightly slow), which is why the window is 25 ms rather than tighter: drift is shown in the timing row, not counted as missing notes.
 - **`tone()`** is the strongest simple sketch: it keeps track of every note the song wants and always plays the highest one. It still drops about half the notes, because `tone()` makes one square wave at a time.

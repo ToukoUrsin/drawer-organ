@@ -62,7 +62,11 @@ function fitScene() {
   wrap.style.height = SH * k + 'px';
 }
 new ResizeObserver(fitScene).observe($('sceneWrap'));
-Promise.all(['wokwi-arduino-uno', 'wokwi-led', 'wokwi-buzzer'].map((n) => customElements.whenDefined(n))).then(() => requestAnimationFrame(drawWires));
+Promise.all(['wokwi-arduino-uno', 'wokwi-led', 'wokwi-buzzer'].map((n) => customElements.whenDefined(n))).then(() => {
+  for (const el of document.querySelectorAll('wokwi-arduino-uno, wokwi-led, wokwi-buzzer')) el.tabIndex = -1;   // a drawing, not a control
+  requestAnimationFrame(drawWires);
+});
+for (const x of document.querySelectorAll('.switch button')) x.tabIndex = x.getAttribute('aria-checked') === 'true' ? 0 : -1;
 fitScene();
 
 function setLeds(bits) { for (let v = 0; v < 4; v++) $('led' + v).value = !!(bits & (1 << v)); }
@@ -104,6 +108,7 @@ const FILM = new URLSearchParams(location.search).has('film');
 const nowS = () => (FILM ? performance.now() / 1000 : ctx.currentTime);
 let pb = null;        // the playback in progress
 let playId = 0;
+let resumeAt = 0;     // where Stop left the song, so Play carries on from there
 
 // switching firmware mid-song: the old firmware's audio (already scheduled a few seconds ahead) keeps
 // playing while the new one warms up, and the new one takes over at the same point in the song
@@ -159,7 +164,7 @@ worker.onmessage = (e) => {
   const need = Math.min(pb.total, s >= 1.2 ? 0.5 : 0.5 + (pb.total - pb.rendered) * (1 / s - 1) * 1.1);
   if (need > 3.5) worker.postMessage({ type: 'allow', upTo: need + 4 });     // slow device: buffer more first
   if (pb.rendered >= need) startPlayback();
-  else status('Warming up the chip… ' + Math.min(99, Math.round((100 * pb.rendered) / need)) + '%');
+  else if (!pb.carry) status('Warming up the chip… ' + Math.min(99, Math.round((100 * pb.rendered) / need)) + '%');
 };
 
 function startPlayback() {
@@ -170,6 +175,7 @@ function startPlayback() {
   if (o) {                                   // hand over from the old firmware at nextT
     for (const s of o.srcs) { try { s.stop(pb.nextT); } catch {} }
     pb.leds = o.leds.filter((l) => l[0] < pb.nextT);
+    pb.leds.push([pb.nextT, 0]);               // the new firmware starts with its LEDs dark (tone() never lights them)
     pb.segs = o.segs.filter((s) => s.at < pb.nextT);
     if (o.film) pb.film = o.film.filter((c) => c.at < pb.nextT);
     pb.carry = null;
@@ -210,7 +216,12 @@ function stopAudio() {
   setLeds(0);
   $('buzzer').hasSignal = false;
 }
-function stop() { playId++; stopAudio(); setPlaying(false); status(''); }
+function stop() {
+  const at = pb && pb.started ? position() : 0;
+  playId++; stopAudio(); setPlaying(false);
+  resumeAt = current && at > 0.5 && at < current.seconds - 0.5 ? at : 0;
+  status(resumeAt ? 'Stopped at ' + clock(resumeAt) + '. Play carries on from there.' : '');
+}
 
 window.__drawerOrgan = () => ({ audioTime: ctx?.currentTime, state: ctx?.state, segs: pb?.segs.length, nextT: pb?.nextT, speed: pb?.speed, rendered: pb?.rendered, queued: pb?.chunks.length });
 function setPlaying(on) {
@@ -236,7 +247,7 @@ function frame() {
     if (seg) $('time').textContent = clock(Math.max(0, Math.min(Math.round(current.seconds), seg.songT + Math.max(0, now - seg.at)))) + ' / ' + total(current.seconds);
     if (P === pb && pb.modeAt && now >= pb.modeAt) { document.body.dataset.playing = pb.mode; pb.modeAt = 0; }
     $('buzzer').hasSignal = now >= P.segs[0]?.at;
-    if (P === pb && pb.ended && !pb.chunks.length && now > pb.nextT + 0.05) { stop(); $('time').textContent = total(current.seconds); status('End of the song. A real Uno starts it again after a short pause.'); }
+    if (P === pb && pb.ended && !pb.chunks.length && now > pb.nextT + 0.05) { stop(); resumeAt = 0; $('time').textContent = total(current.seconds); status('End of the song. A real Uno starts it again after a short pause.'); }
   }
   drawScope();
   requestAnimationFrame(frame);
@@ -278,17 +289,25 @@ function drawScope() {
 requestAnimationFrame(frame);
 
 // ---------- controls ----------
-$('play').addEventListener('click', () => ($('play').getAttribute('aria-pressed') === 'true' ? stop() : play()));
+$('play').addEventListener('click', () => ($('play').getAttribute('aria-pressed') === 'true' ? stop() : play(resumeAt)));
+// arrow keys move between the two firmware buttons, like any radio group
+$('mOrgan').parentElement.addEventListener('keydown', (e) => {
+  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) return;
+  e.preventDefault();
+  const other = document.querySelector('.switch button[aria-checked="false"]');
+  other.click(); other.focus();
+});
 for (const b of document.querySelectorAll('.switch button')) {
   b.addEventListener('click', () => {
     if (mode === b.dataset.mode) return;
     mode = b.dataset.mode;
-    for (const x of document.querySelectorAll('.switch button')) x.setAttribute('aria-checked', String(x === b));
+    for (const x of document.querySelectorAll('.switch button')) { x.setAttribute('aria-checked', String(x === b)); x.tabIndex = x === b ? 0 : -1; }
     if (pb || $('play').getAttribute('aria-pressed') === 'true') play(position(), true);
   });
 }
 function showInPlayer(s) {
   current = s;
+  resumeAt = 0;
   $('songTitle').textContent = s.title;
   $('songMeta').textContent = s.meta;
   $('time').textContent = '0:00 / ' + total(s.seconds);
@@ -338,6 +357,7 @@ async function useMidi(bytes, name, meta) {
   fact(String(c.tracks), c.tracks === 1 ? 'track' : 'tracks');
   const notes = [];
   if (c.dropped) notes.push(nf.format(c.dropped) + ' ' + (c.dropped === 1 ? 'note was' : 'notes were') + ' left out because four notes were already sounding.');
+  if (c.noEnd) notes.push('The file does not end ' + (c.noEnd === 1 ? 'its track' : c.noEnd + ' of its tracks') + ' properly, so it may be cut off. The page plays what it could read.');
   if (c.drums) notes.push(nf.format(c.drums) + ' drum ' + (c.drums === 1 ? 'note' : 'notes') + ' (MIDI channel 10) left out: the organ plays pitched notes only.');
   if (c.folded) notes.push(nf.format(c.folded) + ' ' + (c.folded === 1 ? 'note' : 'notes') + ' outside C1 to C8 moved by octaves into the range the organ plays cleanly.');
   if (c.truncatedAt != null) notes.push('Only the first ' + total(c.seconds) + ' fits in the Uno\'s flash, so ' + nf.format(c.kept) + ' of the ' + nf.format(c.notes - c.dropped) + ' notes are kept.');
@@ -422,7 +442,7 @@ $('playMine').addEventListener('click', () => {
   t.append(tb);
   const m = H.minutes_that_fit;
   $('proofFine').innerHTML = '';
-  $('proofFine').append('Drawer Organ\'s song format fits about ' + m.min + ' to ' + m.max + ' minutes of music like these carols in the Uno\'s flash (busiest to sparsest). Measured by tools/measure.mjs on commit ' + numbers.commit + ', running the compiled .hex files on ' + numbers.emulator + ' (Arduino AVR core ' + numbers.arduino_avr_core + '). Playtune is Len Shustek\'s library (MIT), unchanged except two added lines that record each note start; its score gives each note the first free of its 3 voices, like its own converter. The tone() version keeps every note the song wants and always plays the highest, the best one voice can do. Songs: ');
+  $('proofFine').append('Drawer Organ\'s song format fits about ' + m.min + ' to ' + m.max + ' minutes of music like these carols in the Uno\'s flash (busiest to sparsest). Measured by tools/measure.mjs on commit ' + numbers.commit + ', running the compiled .hex files on ' + numbers.emulator + ' (Arduino AVR core ' + numbers.arduino_avr_core + '). Playtune is Len Shustek\'s library (MIT), unchanged except two added lines that record each note start; its score gives each note the first free of its 3 voices, like its own converter. The tone() version keeps every note the song wants and always plays the highest, the best one voice can do. These are four-part hymns, so four voices can start every note; music with more parts loses notes on Drawer Organ too, and the page says how many. Songs: ');
   numbers.songs.forEach((s, i) => { const a = document.createElement('a'); a.href = s.midi_url; a.textContent = SHORT[s.id]; $('proofFine').append(a, i < numbers.songs.length - 1 ? ', ' : ', public domain, from the Mutopia Project.'); });
   drawTicks();
   new ResizeObserver(drawTicks).observe($('tOrgan'));
