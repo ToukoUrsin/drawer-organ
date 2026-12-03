@@ -4,6 +4,8 @@ Firmware that makes an Arduino Uno, a piezo and four LEDs (parts any junk drawer
 
 **Try it in your browser:** https://hk-junkdrawer26.fly.dev. The real compiled firmware runs on an emulated ATmega328P. Press play, flip to `tone()` to hear the difference, or drop in your own MIDI file and download a ready-to-flash .hex.
 
+**Video (1:51):** https://youtu.be/RZ0qo8-dVbY
+
 **Code:** https://github.com/ToukoUrsin/drawer-organ (MIT). The sketch is also attached below.
 
 **Honest note:** the board on the page and in the video is simulated (avr8js). The firmware is the real .hex for an Uno and has been tested on the emulator, not on a physical board. Every number below was measured by running the compiled .hex files on the emulator.

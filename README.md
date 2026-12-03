@@ -3,7 +3,7 @@
 Four voices from one Arduino pin: an Arduino Uno, a piezo and four LEDs play a MIDI file in four-part harmony.
 
 **Live:** https://hk-junkdrawer26.fly.dev (the real firmware runs on an emulated ATmega328P in your browser; press play, or drop in your own MIDI file and download a ready-to-flash .hex)
-**Video:** _added at submission_
+**Video:** https://youtu.be/RZ0qo8-dVbY (1:51)
 **Step-by-step guide:** https://www.hackster.io/touko/drawer-organ-four-voices-from-one-arduino-pin-cf7f9f
 
 ## The number
