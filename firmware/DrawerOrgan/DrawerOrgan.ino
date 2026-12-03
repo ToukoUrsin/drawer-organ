@@ -76,10 +76,10 @@ void setupAudio() {
   TCCR2B = _BV(CS20);
   OCR2B = 0;
 
-  // Timer1: CTC mode, no prescaler, TOP = 1023 -> 16 MHz / 1024 = 15,625 interrupts/s
+  // Timer1: CTC mode, prescaler 64, TOP = 15 -> 16 MHz / 64 / 16 = 15,625 interrupts/s
   TCCR1A = 0;
-  TCCR1B = _BV(WGM12) | _BV(CS10);
-  OCR1A = 1023;
+  TCCR1B = _BV(WGM12) | _BV(CS11) | _BV(CS10);
+  OCR1A = 15;
   TIMSK1 = _BV(OCIE1A);
 }
 

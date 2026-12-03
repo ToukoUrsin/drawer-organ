@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Drawer Organ — four voices from one Arduino pin</title>
 <meta name="description" content="Real Arduino Uno firmware that plays four notes at once from one pin and a piezo. Runs on an emulated ATmega328P in your browser. Drop in any MIDI file.">
-<link rel="preload" href="/fonts/InterTight-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/Archivo-var.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="modulepreload" href="/main.js">
 <link rel="stylesheet" href="/style.css">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta property="og:image" content="/og.png">
@@ -20,29 +21,14 @@
     <h1 id="h1">Four voices from <span class="nowrap">one Arduino pin.</span></h1>
     <p class="lede">An Uno, a piezo and four LEDs from the junk drawer. Press play: the real firmware runs on an emulated chip, right here.</p>
 
-    <div class="bench" id="bench">
-      <div class="scene" id="scene">
-        <svg class="wires" id="wires" viewBox="0 0 760 340" aria-hidden="true"></svg>
-        <wokwi-arduino-uno class="uno" id="uno"></wokwi-arduino-uno>
-        <div class="leds" id="leds">
-          <div class="part"><wokwi-led color="red" id="led0"></wokwi-led><i>S</i></div>
-          <div class="part"><wokwi-led color="yellow" id="led1"></wokwi-led><i>A</i></div>
-          <div class="part"><wokwi-led color="limegreen" id="led2"></wokwi-led><i>T</i></div>
-          <div class="part"><wokwi-led color="blue" id="led3"></wokwi-led><i>B</i></div>
-        </div>
-        <div class="piezo part"><wokwi-buzzer id="buzzer"></wokwi-buzzer></div>
-      </div>
-      <canvas class="scope" id="scope" aria-label="What pin 3 is sending to the piezo, live"></canvas>
-    </div>
-
     <div class="deck">
-      <button class="play" id="play" aria-label="Play">
+      <button class="play" id="play" aria-label="Play" aria-pressed="false">
         <svg viewBox="0 0 24 24" class="i-play" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
         <svg viewBox="0 0 24 24" class="i-stop" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>
       </button>
       <div class="now">
         <div class="title" id="songTitle">O Come, All Ye Faithful</div>
-        <div class="meta"><span id="songMeta">Hymn tune, 1743 · four parts</span> · <span class="time" id="time">0:00</span></div>
+        <div class="meta"><span class="time" id="time">0:00</span> · <span id="songMeta">public domain, Mutopia Project</span></div>
       </div>
       <div class="switch" role="radiogroup" aria-label="Which firmware">
         <button role="radio" aria-checked="true" data-mode="organ" id="mOrgan">Drawer Organ<small>4 voices</small></button>
@@ -50,6 +36,23 @@
       </div>
     </div>
     <p class="status" id="status" aria-live="polite"></p>
+
+    <div class="bench" id="bench">
+      <div class="scene-wrap" id="sceneWrap">
+        <div class="scene" id="scene">
+          <svg class="wires" id="wires" viewBox="0 0 600 304" aria-hidden="true"></svg>
+          <wokwi-arduino-uno id="uno" style="left:6px;top:92px"></wokwi-arduino-uno>
+          <wokwi-buzzer id="buzzer" style="left:318px;top:112px"></wokwi-buzzer>
+          <wokwi-led color="red" id="led0" style="left:404px;top:150px"></wokwi-led>
+          <wokwi-led color="yellow" id="led1" style="left:450px;top:150px"></wokwi-led>
+          <wokwi-led color="limegreen" id="led2" style="left:496px;top:150px"></wokwi-led>
+          <wokwi-led color="blue" id="led3" style="left:542px;top:150px"></wokwi-led>
+        </div>
+      </div>
+      <p class="caption">Pin 3 → 100 Ω → piezo. Pins 4–7 → 220 Ω → one LED per voice. All to GND.</p>
+      <canvas class="scope" id="scope" aria-label="Pin 3's signal to the piezo, live"></canvas>
+    </div>
+
   </section>
 
   <section class="yours" id="yours" aria-labelledby="h2a">
@@ -60,30 +63,31 @@
       <span class="drop-in">Drop a <b>.mid</b> file here, or <u>choose one</u></span>
     </label>
     <div class="presets" id="presets" aria-label="Public-domain carols"></div>
+    <p class="error" id="err" role="alert" hidden></p>
     <div class="result" id="result" hidden>
+      <p class="name" id="resName"></p>
       <div class="facts" id="facts"></div>
+      <p class="note" id="resNote" hidden></p>
       <div class="actions">
-        <button class="btn" id="playMine">Play it</button>
+        <button class="btn" id="playMine">Play it on the Uno</button>
         <a class="btn ghost" id="dlHex" download>Download .hex</a>
         <a class="btn ghost" id="dlH" download>Download song.h</a>
       </div>
+      <p class="fine">The .hex flashes straight onto an Uno (avrdude, or any .hex uploader). song.h replaces the one in the Drawer Organ sketch on GitHub.</p>
     </div>
   </section>
 
   <section class="proof" id="proof" aria-labelledby="h2b">
     <h2 id="h2b">Measured inside the chip</h2>
-    <p class="sub" id="proofSub"></p>
-    <div class="rows">
-      <div class="row">
-        <div class="row-h"><b>Drawer Organ</b><span id="nOrgan"></span></div>
-        <canvas class="ticks" id="tOrgan" aria-hidden="true"></canvas>
-      </div>
-      <div class="row">
-        <div class="row-h"><b>tone()</b><span id="nTone"></span></div>
-        <canvas class="ticks" id="tTone" aria-hidden="true"></canvas>
-      </div>
+    <p id="proofSub"></p>
+    <div class="picture">
+      <div class="lane-h"><b>Drawer Organ</b><span id="nOrgan"></span></div>
+      <canvas class="ticks" id="tOrgan" role="img" aria-label="Every note of the song, coloured by voice"></canvas>
+      <div class="lane-h"><b>tone()</b><span id="nTone"></span></div>
+      <canvas class="ticks" id="tTone" role="img" aria-label="The notes tone() played; faint marks are notes it never started"></canvas>
+      <div class="axis"><span>0:00</span><span id="axisEnd"></span></div>
     </div>
-    <dl class="kv" id="kv"></dl>
+    <table class="num" id="numTable"></table>
     <p class="fine" id="proofFine"></p>
   </section>
 
@@ -104,7 +108,7 @@
 
   <footer class="foot">
     <p>Built by Touko Ursin with AI agents (Claude), December 2026.</p>
-    <p>The chip is emulated with <a href="https://github.com/wokwi/avr8js">avr8js</a> (MIT) and drawn with <a href="https://github.com/wokwi/wokwi-elements">wokwi-elements</a> (MIT). I didn't have the parts on hand this month, so the board on this page is simulated; the .hex is the one a real Uno runs. Carols: public domain, from <a href="https://www.mutopiaproject.org/">the Mutopia Project</a>.</p>
+    <p>The board on this page is simulated: the chip is emulated with <a href="https://github.com/wokwi/avr8js">avr8js</a> and drawn with <a href="https://github.com/wokwi/wokwi-elements">wokwi-elements</a> (both MIT). The firmware is the real compiled .hex for an Arduino Uno; it has been tested on this emulator, not yet on a physical board. Carols: public domain, from <a href="https://www.mutopiaproject.org/">the Mutopia Project</a>.</p>
   </footer>
 </main>
 <script type="module" src="/main.js"></script>

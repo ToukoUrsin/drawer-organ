@@ -1,6 +1,11 @@
 // emu.js — runs the real Arduino Uno firmware (.hex) on avr8js, an open-source
 // ATmega328P emulator (MIT, by Uri Shaked / Wokwi). Nothing about the sound is
-// faked: we only watch pin 3 the way a piezo would, and read the LEDs on pins 4..7.
+// faked: we listen to pin 3 and read the LEDs on pins 4..7.
+// Pin 3 is a fast PWM output (62.5 kHz). Emulating every PWM edge is slow, so for the
+// Drawer Organ we read the duty the firmware sets in OCR2B (the PWM compare register):
+// over each 256-cycle PWM period the pin is high for OCR2B/256 of the time, which is
+// exactly what one audio sample is. tone() toggles the pin itself, so there we watch
+// the pin's edges directly.
 export { default as avr8jsVersion } from './avr8js-version.js';
 import { CPU, avrInstruction, AVRTimer, timer0Config, timer1Config, timer2Config,
   AVRIOPort, portBConfig, portDConfig } from 'avr8js';
@@ -46,10 +51,15 @@ export function patchSong(flash, songAddr, capacity, song) {
 }
 
 export class Uno {
-  constructor(flash, { isrVectorWord = 22 } = {}) {
+  constructor(flash, { isrVectorWord = 22, pwmFromRegister = isrVectorWord === 22 } = {}) {
     this.program = new Uint16Array(flash.buffer.slice(0, 0x8000));
     this.cpu = new CPU(this.program);
-    this.timers = [new AVRTimer(this.cpu, timer0Config), new AVRTimer(this.cpu, timer1Config), new AVRTimer(this.cpu, timer2Config)];
+    this.timers = [new AVRTimer(this.cpu, timer0Config), new AVRTimer(this.cpu, timer1Config)];
+    this.pwm = pwmFromRegister;
+    if (pwmFromRegister) {
+      this.ocr = 0;
+      this.cpu.writeHooks[0xB4] = (val) => { if (val !== this.ocr) { this._edge(this.cpu.cycles); this.ocr = val; } return false; };
+    } else this.timers.push(new AVRTimer(this.cpu, timer2Config));
     this.portB = new AVRIOPort(this.cpu, portBConfig);
     this.portD = new AVRIOPort(this.cpu, portDConfig);
     this.isrVectorWord = isrVectorWord;
@@ -60,19 +70,20 @@ export class Uno {
     this.leds = 0; this.ledLog = [];       // [cycle, bits] whenever LEDs change
     this.portD.addListener((value) => {
       const hi = !!(value & 0x08);
-      if (hi !== this.pinHigh) { this._edge(this.cpu.cycles); this.pinHigh = hi; }
+      if (!this.pwm && hi !== this.pinHigh) { this._edge(this.cpu.cycles); this.pinHigh = hi; }
       const l = (value >> 4) & 0x0f;
       if (l !== this.leds) { this.leds = l; this.ledLog.push([this.cpu.cycles, l]); }
     });
   }
   // account the time since the last edge to the bins it covers
   _edge(t) {
-    if (this.pinHigh) {
+    const level = this.pwm ? this.ocr / 256 : (this.pinHigh ? 1 : 0);
+    if (level) {
       let a = this.lastEdge;
       while (a < t) {
         const bi = Math.floor(a / BIN), end = Math.min(t, (bi + 1) * BIN);
         const k = bi - this.chunkBin0;
-        if (k >= 0 && k < this.chunk.length) this.chunk[k] += end - a;
+        if (k >= 0 && k < this.chunk.length) this.chunk[k] += (end - a) * level;
         a = end;
       }
     }

@@ -1,0 +1,13 @@
+:8080 {
+	root * /srv
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+	@static path /fonts/* /fw/* /songs/*
+	header @static Cache-Control "public, max-age=86400"
+	@page path / /index.html /main.js /worker.js /style.css /numbers.json
+	header @page Cache-Control "no-cache"
+	file_server
+}
