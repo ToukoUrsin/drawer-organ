@@ -157,6 +157,7 @@ table.num td[colspan] { color: var(--ink); }
   section.yours, section.proof, section.build { padding: 24px 18px 22px; }
   .cols { grid-template-columns: 1fr; }
   table.num tbody th { width: 40%; }
-  table.num td { font-size: 14px; }
+  table.num td { font-size: 13px; padding-right: 8px; }
+  table.num th { font-size: 14px; }
 }
 @media (max-width: 420px) { .top nav { gap: 12px; font-size: 13.5px; } .top nav a { padding: 12px 0; } }

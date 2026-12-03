@@ -376,7 +376,7 @@ $('playMine').addEventListener('click', () => {
     ['Notes sounding at once', H.voices, H.playtune_voices, H.baseline_voices],
     ['Pins used for sound', 1, H.playtune_pins, 1],
     ['Notes heard, all ' + H.songs + ' carols (' + nf.format(H.notes_total) + ')', heardCell(H.organ_notes_heard), heardCell(H.playtune_notes_heard), heardCell(H.tone_notes_heard)],
-    ['Latest note start vs the MIDI file', H.organ_timing_max_ms.toFixed(1) + ' ms', H.playtune_timing_max_ms.toFixed(1) + ' ms', H.tone_timing_max_ms.toFixed(1) + ' ms'],
+    ['Latest note start vs the MIDI file', H.organ_timing_max_ms.toFixed(2) + ' ms', H.playtune_timing_max_ms.toFixed(2) + ' ms', H.tone_timing_max_ms.toFixed(2) + ' ms'],
     ['CPU time spent making sound', cpu(H.organ_cpu_pct), cpu(H.playtune_cpu_pct), cpu(toneCpu)],
     ['Firmware size, with “O Come, All Ye Faithful”', nf.format(numbers.firmware_flash_bytes.drawer_organ) + ' B', nf.format(numbers.firmware_flash_bytes.playtune_baseline) + ' B', nf.format(numbers.firmware_flash_bytes.tone_baseline) + ' B'],
   ];
