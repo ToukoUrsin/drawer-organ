@@ -1,6 +1,7 @@
 {
- "measured_at": "2026-12-03T17:21:33.416Z",
- "commit": "26cbc2d",
+ "measured_at": "2026-12-03T17:30:16.520Z",
+ "commit": "dc80398",
+ "heard_window_ms": 25,
  "emulator": "avr8js 0.21.1",
  "board": "arduino:avr:uno",
  "arduino_avr_core": "1.8.8",
@@ -18,8 +19,8 @@
   "notes_total": 933,
   "organ_notes_heard": 933,
   "tone_notes_heard": 450,
-  "playtune_notes_heard": 423,
-  "playtune_timing_max_ms": 5.99,
+  "playtune_notes_heard": 731,
+  "playtune_timing_max_ms": 13.14,
   "playtune_cpu_pct": 1.1,
   "tone_timing_max_ms": 5.67,
   "organ_cpu_pct": 22.6,
@@ -51,7 +52,7 @@
      "p95_ms": 1.93,
      "max_ms": 2.08
     },
-    "emulator_realtime_x": 3.64
+    "emulator_realtime_x": 2.33
    },
    "tone": {
     "notes_heard": 106,
@@ -61,19 +62,19 @@
      "p95_ms": 5.19,
      "max_ms": 5.65
     },
-    "emulator_realtime_x": 2.45
+    "emulator_realtime_x": 1.82
    },
    "playtune": {
-    "notes_heard": 143,
+    "notes_heard": 174,
     "notes_dropped_by_converter": 39,
     "score_bytes": 657,
     "cpu_pct": 1,
     "timing": {
-     "mean_ms": 2.7,
-     "p95_ms": 5.39,
-     "max_ms": 5.84
+     "mean_ms": 3.38,
+     "p95_ms": 6.58,
+     "max_ms": 6.8
     },
-    "emulator_realtime_x": 1.43
+    "emulator_realtime_x": 1.23
    },
    "notes": [
     [
@@ -1450,7 +1451,7 @@
      71,
      1,
      1,
-     0
+     1
     ],
     [
      66,
@@ -1458,7 +1459,7 @@
      67,
      1,
      0,
-     0
+     1
     ],
     [
      66,
@@ -1466,7 +1467,7 @@
      62,
      1,
      0,
-     0
+     1
     ],
     [
      66,
@@ -1482,7 +1483,7 @@
      69,
      1,
      1,
-     0
+     1
     ],
     [
      67,
@@ -1490,7 +1491,7 @@
      62,
      1,
      1,
-     0
+     1
     ],
     [
      67,
@@ -1498,7 +1499,7 @@
      57,
      1,
      0,
-     0
+     1
     ],
     [
      67,
@@ -1514,7 +1515,7 @@
      67,
      1,
      1,
-     0
+     1
     ],
     [
      68,
@@ -1522,7 +1523,7 @@
      62,
      1,
      1,
-     0
+     1
     ],
     [
      68,
@@ -1530,7 +1531,7 @@
      57,
      1,
      1,
-     0
+     1
     ],
     [
      68,
@@ -1546,7 +1547,7 @@
      61,
      1,
      0,
-     0
+     1
     ],
     [
      69,
@@ -1554,7 +1555,7 @@
      66,
      1,
      1,
-     0
+     1
     ],
     [
      69,
@@ -1562,7 +1563,7 @@
      62,
      1,
      0,
-     0
+     1
     ],
     [
      69,
@@ -1570,7 +1571,7 @@
      57,
      1,
      0,
-     0
+     1
     ],
     [
      69,
@@ -1594,7 +1595,7 @@
      67,
      1,
      1,
-     0
+     1
     ],
     [
      71,
@@ -1602,7 +1603,7 @@
      62,
      1,
      1,
-     0
+     1
     ],
     [
      71,
@@ -1610,7 +1611,7 @@
      55,
      1,
      0,
-     0
+     1
     ],
     [
      71,
@@ -1626,7 +1627,7 @@
      72,
      1,
      1,
-     0
+     1
     ],
     [
      72,
@@ -1634,7 +1635,7 @@
      64,
      1,
      0,
-     0
+     1
     ],
     [
      72,
@@ -1642,7 +1643,7 @@
      55,
      1,
      1,
-     0
+     1
     ],
     [
      72,
@@ -1658,7 +1659,7 @@
      71,
      1,
      1,
-     0
+     1
     ],
     [
      73,
@@ -1666,7 +1667,7 @@
      62,
      1,
      0,
-     0
+     1
     ],
     [
      73,
@@ -1674,7 +1675,7 @@
      55,
      1,
      1,
-     0
+     1
     ],
     [
      73,
@@ -1690,7 +1691,7 @@
      69,
      1,
      1,
-     0
+     1
     ],
     [
      75,
@@ -1698,7 +1699,7 @@
      62,
      1,
      1,
-     0
+     1
     ],
     [
      75,
@@ -1706,7 +1707,7 @@
      54,
      1,
      0,
-     0
+     1
     ],
     [
      75,
@@ -1722,7 +1723,7 @@
      67,
      1,
      1,
-     0
+     1
     ],
     [
      76.5,
@@ -1730,7 +1731,7 @@
      59,
      1,
      0,
-     0
+     1
     ],
     [
      76.5,
@@ -1738,7 +1739,7 @@
      55,
      1,
      0,
-     0
+     1
     ],
     [
      76.5,
@@ -1754,7 +1755,7 @@
      67,
      1,
      1,
-     0
+     1
     ],
     [
      77,
@@ -1762,7 +1763,7 @@
      59,
      1,
      1,
-     0
+     1
     ],
     [
      77,
@@ -1770,7 +1771,7 @@
      55,
      1,
      1,
-     0
+     1
     ],
     [
      77,
@@ -1801,7 +1802,7 @@
      "p95_ms": 1.96,
      "max_ms": 2.15
     },
-    "emulator_realtime_x": 3.39
+    "emulator_realtime_x": 2.52
    },
    "tone": {
     "notes_heard": 111,
@@ -1811,19 +1812,19 @@
      "p95_ms": 4.71,
      "max_ms": 5.52
     },
-    "emulator_realtime_x": 2.45
+    "emulator_realtime_x": 1.82
    },
    "playtune": {
-    "notes_heard": 77,
+    "notes_heard": 201,
     "notes_dropped_by_converter": 63,
     "score_bytes": 760,
     "cpu_pct": 1.2,
     "timing": {
-     "mean_ms": 3.65,
-     "p95_ms": 4.79,
-     "max_ms": 5.7
+     "mean_ms": 7.56,
+     "p95_ms": 12.81,
+     "max_ms": 13.14
     },
-    "emulator_realtime_x": 1.43
+    "emulator_realtime_x": 1.24
    }
   },
   {
@@ -1845,7 +1846,7 @@
      "p95_ms": 1.93,
      "max_ms": 2.15
     },
-    "emulator_realtime_x": 3.43
+    "emulator_realtime_x": 2.57
    },
    "tone": {
     "notes_heard": 135,
@@ -1855,19 +1856,19 @@
      "p95_ms": 5.04,
      "max_ms": 5.67
     },
-    "emulator_realtime_x": 2.45
+    "emulator_realtime_x": 1.82
    },
    "playtune": {
-    "notes_heard": 109,
+    "notes_heard": 197,
     "notes_dropped_by_converter": 53,
     "score_bytes": 734,
     "cpu_pct": 1.1,
     "timing": {
-     "mean_ms": 2.79,
-     "p95_ms": 4.91,
-     "max_ms": 5.99
+     "mean_ms": 5.6,
+     "p95_ms": 10.19,
+     "max_ms": 10.51
     },
-    "emulator_realtime_x": 1.42
+    "emulator_realtime_x": 1.22
    }
   },
   {
@@ -1889,7 +1890,7 @@
      "p95_ms": 1.98,
      "max_ms": 2.15
     },
-    "emulator_realtime_x": 3.42
+    "emulator_realtime_x": 2.54
    },
    "tone": {
     "notes_heard": 98,
@@ -1899,19 +1900,19 @@
      "p95_ms": 5.38,
      "max_ms": 5.64
     },
-    "emulator_realtime_x": 2.45
+    "emulator_realtime_x": 1.81
    },
    "playtune": {
-    "notes_heard": 94,
+    "notes_heard": 159,
     "notes_dropped_by_converter": 47,
     "score_bytes": 584,
     "cpu_pct": 1.2,
     "timing": {
-     "mean_ms": 2.45,
-     "p95_ms": 5.62,
-     "max_ms": 5.97
+     "mean_ms": 5.19,
+     "p95_ms": 11.73,
+     "max_ms": 12.04
     },
-    "emulator_realtime_x": 1.43
+    "emulator_realtime_x": 1.23
    }
   }
  ]
