@@ -94,6 +94,10 @@ function ensureAudio() {
 }
 
 const worker = new Worker('/worker.js');
+// ?film: for screen capture on a virtual clock. The page's clock drives LEDs and time and the scope
+// reads the rendered samples; no sound plays (the film adds the same audio, rendered offline).
+const FILM = new URLSearchParams(location.search).has('film');
+const nowS = () => (FILM ? performance.now() / 1000 : ctx.currentTime);
 let pb = null;        // the playback in progress
 let playId = 0;
 
@@ -141,7 +145,7 @@ worker.onmessage = (e) => {
 function startPlayback() {
   pb.started = true;
   document.body.dataset.playing = pb.mode;
-  pb.nextT = ctx.currentTime + 0.08;
+  pb.nextT = nowS() + 0.08;
   status(pb.mode === 'organ'
     ? 'The real firmware is running on an emulated ATmega328P. Each LED is one voice.'
     : 'tone() can sound one note at a time, so it plays the highest one. Its LEDs stay dark.');
@@ -152,11 +156,14 @@ function startPlayback() {
 function flush() {
   while (pb.chunks.length) {
     const c = pb.chunks.shift();
-    if (pb.nextT < ctx.currentTime + 0.02) pb.nextT = ctx.currentTime + 0.06;  // ran dry: carry on
-    const src = ctx.createBufferSource();
-    src.buffer = c.buf; src.connect(input); src.start(pb.nextT);
-    pb.srcs.push(src);
-    src.onended = () => { const i = pb ? pb.srcs.indexOf(src) : -1; if (i >= 0) pb.srcs.splice(i, 1); };
+    if (pb.nextT < nowS() + 0.02) pb.nextT = nowS() + 0.06;  // ran dry: carry on
+    if (FILM) (pb.film ||= []).push({ at: pb.nextT, s: c.buf.getChannelData(0) });
+    else {
+      const src = ctx.createBufferSource();
+      src.buffer = c.buf; src.connect(input); src.start(pb.nextT);
+      pb.srcs.push(src);
+      src.onended = () => { const i = pb ? pb.srcs.indexOf(src) : -1; if (i >= 0) pb.srcs.splice(i, 1); };
+    }
     pb.segs.push({ at: pb.nextT, t: c.t, dur: c.buf.duration });
     for (const [lt, bits] of c.leds) pb.leds.push([pb.nextT + (lt - c.t), bits]);
     pb.nextT += c.buf.duration;
@@ -186,7 +193,7 @@ const scope = $('scope'), sctx = scope.getContext('2d');
 let wave = null;
 function frame() {
   if (pb && pb.started) {
-    const now = ctx.currentTime;
+    const now = nowS();
     let bits = null;
     while (pb.leds.length && pb.leds[0][0] <= now) bits = pb.leds.shift()[1];
     if (bits !== null) setLeds(bits);
@@ -200,6 +207,19 @@ function frame() {
   drawScope();
   requestAnimationFrame(frame);
 }
+function filmWave(now) {
+  const f = pb.film || [];
+  while (f.length > 1 && f[1].at <= now) f.shift();
+  const c = f[0];
+  if (!c || now < c.at) return false;
+  const n = wave.length, i0 = Math.max(0, Math.min(c.s.length - n, Math.round((now - c.at) * AUDIO_RATE) - n));
+  let m = 0;
+  for (let i = 0; i < n; i++) m += c.s[i0 + i];
+  m /= n;
+  const g = pb.mode === 'organ' ? 0.5 : 0.15;
+  for (let i = 0; i < n; i++) wave[i] = (c.s[i0 + i] - m) * g;
+  return true;
+}
 function drawScope() {
   const dpr = devicePixelRatio || 1, w = scope.clientWidth, h = scope.clientHeight;
   if (scope.width !== Math.round(w * dpr)) { scope.width = Math.round(w * dpr); scope.height = Math.round(h * dpr); }
@@ -209,7 +229,7 @@ function drawScope() {
   sctx.beginPath(); sctx.moveTo(0, h / 2 + 0.5); sctx.lineTo(w, h / 2 + 0.5); sctx.stroke();
   if (!analyser || !pb || !pb.started) return;
   wave ||= new Float32Array(analyser.fftSize);
-  analyser.getFloatTimeDomainData(wave);
+  if (FILM) { if (!filmWave(nowS())) return; } else analyser.getFloatTimeDomainData(wave);
   // start at a rising zero crossing so the trace holds still
   let s0 = 0;
   for (let i = 1; i < wave.length / 2; i++) if (wave[i - 1] < 0 && wave[i] >= 0) { s0 = i; break; }
