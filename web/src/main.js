@@ -140,6 +140,7 @@ worker.onmessage = (e) => {
 
 function startPlayback() {
   pb.started = true;
+  document.body.dataset.playing = pb.mode;
   pb.nextT = ctx.currentTime + 0.08;
   status(pb.mode === 'organ'
     ? 'The real firmware is running on an emulated ATmega328P. Each LED is one voice.'
@@ -166,6 +167,7 @@ function stopAudio() {
   worker.postMessage({ type: 'stop' });
   if (pb) for (const s of pb.srcs) { try { s.stop(); } catch {} }
   pb = null;
+  delete document.body.dataset.playing;
   setLeds(0);
   $('buzzer').hasSignal = false;
 }
