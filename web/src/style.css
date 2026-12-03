@@ -128,7 +128,7 @@ table.num { width: 100%; border-collapse: collapse; margin: 30px 0 12px; font-si
 table.num th, table.num td { text-align: left; padding: 11px 12px 11px 0; border-bottom: 1px solid var(--line); vertical-align: baseline; }
 table.num thead th { font-weight: 600; color: var(--ink); border-bottom-color: rgba(28,27,24,.3); }
 table.num tbody th { font-weight: 400; color: var(--ink-2); width: 46%; }
-table.num td { font: 500 16px var(--mono); font-variant-numeric: tabular-nums; }
+table.num td { font: 500 16px var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 table.num td.base { color: var(--ink-2); font-weight: 400; }
 table.num td[colspan] { color: var(--ink); }
 

@@ -49,7 +49,7 @@
           <wokwi-led color="blue" id="led3" style="left:542px;top:150px"></wokwi-led>
         </div>
       </div>
-      <p class="caption">Pin 3 → 100 Ω → piezo. Pins 4–7 → 220 Ω → one LED per voice. All to GND.</p>
+      <p class="caption">Pin 3 → 220 Ω → piezo. Pins 4–7 → 220 Ω → one LED per voice. All to GND.</p>
       <canvas class="scope" id="scope" aria-label="Pin 3's signal to the piezo, live"></canvas>
     </div>
 
@@ -99,11 +99,11 @@
       <ol class="bom">
         <li><b>Arduino Uno</b> (or any ATmega328P board: Nano, Pro Mini)</li>
         <li><b>Passive piezo</b> (the flat disc from a dead greeting card or toy works)</li>
-        <li><b>100 Ω resistor</b> in series with the piezo</li>
+        <li><b>220 Ω resistor</b> in series with the piezo (keeps pin 3 under its current limit)</li>
         <li><b>4 LEDs</b> + <b>4 × 220 Ω</b>, one per voice (optional)</li>
-        <li>Jumper wires, USB cable</li>
+        <li>Small breadboard, about 10 jumper wires, USB cable</li>
       </ol>
-      <figure class="schem"><img src="/schematic.svg" alt="Schematic: Uno pin 3 through 100 ohm to the piezo, to ground. Pins 4 to 7 each through 220 ohm to an LED, to ground." width="640" height="360" loading="lazy"></figure>
+      <figure class="schem"><img src="/schematic.svg" alt="Schematic: Uno pin 3 through 220 ohm to the piezo, to ground. Pins 4 to 7 each through 220 ohm to an LED, to ground." width="640" height="360" loading="lazy"></figure>
     </div>
     <p class="links"><a id="lnkHackster" href="https://www.hackster.io/touko/drawer-organ-four-voices-from-one-arduino-pin-cf7f9f">Step-by-step guide on Hackster</a><a href="https://github.com/ToukoUrsin/drawer-organ">Code on GitHub</a></p>
   </section>

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { convert, encodeFrom, VOICES } from '../web/src/song.js';
+import { convert, encodeFrom, VOICES, TICK_S } from '../web/src/song.js';
 import { playtuneScore } from './make-playtune-score.mjs';
 import { midiToNotes } from '../web/src/song.js';
 
@@ -38,4 +38,64 @@ test('Playtune score: at most 3 voices, ends with 0xF0', () => {
     assert.equal(p.bytes[p.bytes.length - 1], 0xf0);
     assert.ok(p.placed.every((n) => n.voice >= 0 && n.voice < 3));
   }
+});
+
+// ---- edge cases a stranger's MIDI file can hit ----
+const vlq = (n) => { const b = [n & 0x7f]; while ((n >>= 7)) b.unshift((n & 0x7f) | 0x80); return b; };
+// notes: [startBeat, lengthBeats, midiNote]; 480 ticks per beat, 120 bpm (0.5 s per beat)
+function makeMidi(notes, division = 480) {
+  const ev = [];
+  for (const [s, l, n] of notes) { ev.push([Math.round(s * 480), 0x90, n, 100]); ev.push([Math.round((s + l) * 480), 0x80, n, 0]); }
+  ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const tr = []; let now = 0;
+  for (const [t, st, n, v] of ev) { tr.push(...vlq(t - now), st, n, v); now = t; }
+  tr.push(0, 0xff, 0x2f, 0);
+  const u32 = (x) => [(x >>> 24) & 255, (x >>> 16) & 255, (x >>> 8) & 255, x & 255];
+  return Uint8Array.from([0x4d, 0x54, 0x68, 0x64, ...u32(6), 0, 0, 0, 1, (division >> 8) & 255, division & 255,
+    0x4d, 0x54, 0x72, 0x6b, ...u32(tr.length), ...tr]);
+}
+// read the firmware byte stream back: [{t, cmd, note}]
+function decode(song) {
+  const out = []; let i = 0, t = 0;
+  for (;;) {
+    let d = 0, sh = 0, b;
+    do { b = song[i++]; d |= (b & 0x7f) << sh; sh += 7; } while (b & 0x80);
+    assert.ok(d <= 65535, 'a wait the firmware cannot hold: ' + d);
+    t += d;
+    const cmd = song[i++];
+    if (cmd === 0xff) return out;
+    out.push({ t, cmd, note: cmd & 0x80 ? song[i++] : null });
+  }
+}
+
+test('SMPTE timing and cut-off files are refused with a clear code', () => {
+  assert.throws(() => convert(makeMidi([[0, 1, 60]], 0xe728)), { code: 'SMPTE' });
+  assert.throws(() => convert(makeMidi([[0, 1, 60], [1, 1, 62]]).slice(0, 30)), { code: 'TRUNCATED' });
+  assert.throws(() => convert(Uint8Array.from([1, 2, 3])), { code: 'UNREADABLE' });
+});
+
+test('a rest longer than the firmware can wait (4.5 min) is split, and the next note still comes on time', () => {
+  const c = convert(makeMidi([[0, 1, 60], [600, 1, 64]]));         // second note at 300 s
+  const ev = decode(c.song);
+  const on = ev.filter((e) => e.cmd & 0x80 && e.note === 64);
+  assert.equal(on.length, 1);
+  assert.ok(Math.abs(on[0].t - Math.round(300 / TICK_S)) <= 1);
+  assert.deepEqual(decode(encodeFrom(c.events, 0)), ev);
+});
+
+test('notes moved by octaves are counted only if they are played', () => {
+  // a five-note chord: four fit, one (the lowest, MIDI 12, out of range) is dropped
+  const c = convert(makeMidi([[0, 2, 72], [0, 2, 67], [0, 2, 64], [0, 2, 60], [0, 2, 12]]));
+  assert.equal(c.dropped, 1);
+  assert.equal(c.placed, 4);
+  assert.equal(c.folded, 0);   // the dropped note was the out-of-range one, so nothing was moved
+});
+
+test('starting mid-song restarts the notes already sounding, so a firmware switch has no gap', () => {
+  const c = convert(makeMidi([[0, 4, 60], [0, 4, 64], [1, 1, 72]]));   // 2 s chord, a note at 0.5 s
+  const from = Math.round(0.25 / TICK_S);                                // in the middle of the chord, before the 72
+  const ev = decode(encodeFrom(c.events, from));
+  const first = ev.filter((e) => e.t === 0 && e.cmd & 0x80).map((e) => e.note).sort();
+  assert.deepEqual(first, [60, 64]);
+  assert.ok(ev.some((e) => e.note === 72 && e.t === Math.round(0.5 / TICK_S) - from));
 });

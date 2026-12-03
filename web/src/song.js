@@ -16,18 +16,38 @@ export const LOW = 24, HIGH = 108;      // keep notes where the 15.6 kHz engine 
 // Fold a note into LOW..HIGH by octaves.
 const fold = (n) => { while (n < LOW) n += 12; while (n > HIGH) n -= 12; return n; };
 
+// Reject files the converter would get wrong: SMPTE time (frames, not beats) and cut-off files.
+export function checkMidi(bytes) {
+  const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  const fail = (code, msg) => { const e = new Error(msg); e.code = code; throw e; };
+  const str = (i) => String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
+  const u32 = (i) => ((b[i] << 24) >>> 0) + (b[i + 1] << 16) + (b[i + 2] << 8) + b[i + 3];
+  if (b.length < 14 || str(0) !== 'MThd') fail('UNREADABLE', 'not a MIDI file');
+  if (b[12] & 0x80) fail('SMPTE', 'SMPTE time division');
+  let i = 8 + u32(4), tracks = 0;
+  while (i + 8 <= b.length) {
+    const len = u32(i + 4);
+    if (i + 8 + len > b.length) fail('TRUNCATED', 'file is cut off');
+    if (str(i) === 'MTrk') tracks++;
+    i += 8 + len;
+  }
+  if (!tracks) fail('TRUNCATED', 'no complete track');
+}
+
 // Parse MIDI bytes into a flat, sorted list of notes {t0, t1 (ticks), note, track}.
 export function midiToNotes(bytes) {
+  checkMidi(bytes);
   const midi = new Midi(bytes);
   const notes = [];
   let drums = 0, folded = 0;
   midi.tracks.forEach((tr, ti) => {
     if (tr.channel === 9) { drums += tr.notes.length; return; }   // skip General MIDI drums (channel 10)
     for (const n of tr.notes) {
-      if (n.midi < LOW || n.midi > HIGH) folded++;
+      const moved = n.midi < LOW || n.midi > HIGH;
+      if (moved) folded++;
       const t0 = Math.round(n.time / TICK_S);
       const t1 = Math.max(t0 + 1, Math.round((n.time + n.duration) / TICK_S));
-      notes.push({ t0, t1, note: fold(n.midi), track: ti, time: n.time, end: n.time + n.duration });
+      notes.push({ t0, t1, note: fold(n.midi), moved, track: ti, time: n.time, end: n.time + n.duration });
     }
   });
   notes.sort((a, b) => a.t0 - b.t0 || b.note - a.note);
@@ -67,6 +87,32 @@ function varint(out, d) {
   do { let b = d & 0x7f; d >>>= 7; if (d) b |= 0x80; out.push(b); } while (d);
 }
 
+// The firmware counts a wait in 16 bits (65,535 ticks, about 4.5 minutes). A longer wait is
+// split with a harmless filler: "release" on a voice that is already silent (or, if all four
+// are sounding, a restart of voice 0's note).
+const MAX_DELTA = 65535;
+function writeEvents(out, events, from) {
+  let now = from, resumed = from === 0;
+  const sounding = new Array(VOICES).fill(null);
+  // starting mid-song: first restart the notes that are already sounding at that tick
+  const resume = () => { resumed = true; for (let v = 0; v < VOICES; v++) if (sounding[v] !== null) { varint(out, 0); out.push(0x80 | v, sounding[v]); } };
+  for (const e of events) {
+    if (e.t < from) { sounding[e.v] = e.on ? e.note : null; continue; }
+    if (!resumed) resume();
+    while (e.t - now > MAX_DELTA) {
+      varint(out, MAX_DELTA); now += MAX_DELTA;
+      const idle = sounding.indexOf(null);
+      if (idle >= 0) out.push(idle); else out.push(0x80, sounding[0]);
+    }
+    varint(out, e.t - now); now = e.t;
+    if (e.on) out.push(0x80 | e.v, e.note); else out.push(e.v);
+    sounding[e.v] = e.on ? e.note : null;
+  }
+  if (!resumed) resume();
+  varint(out, 0); out.push(0xff);
+  return now;
+}
+
 // Encode placed notes as the byte stream the firmware reads.
 export function encode(placed) {
   const ev = [];
@@ -77,33 +123,23 @@ export function encode(placed) {
   // offs before ons at the same tick, so a voice can be reused immediately
   ev.sort((a, b) => a.t - b.t || (a.on - b.on));
   const out = [];
-  let now = 0;
-  for (const e of ev) {
-    varint(out, e.t - now); now = e.t;
-    if (e.on) out.push(0x80 | e.v, e.note); else out.push(e.v);
-  }
-  varint(out, 0); out.push(0xff);
+  const now = writeEvents(out, ev, 0);
   return { bytes: Uint8Array.from(out), lengthTicks: now, events: ev };
 }
 
 // The same song from a later tick on (the player uses it to switch firmware without starting over).
 export function encodeFrom(events, fromTick) {
   const out = [];
-  let now = fromTick;
-  for (const e of events) {
-    if (e.t < fromTick) continue;
-    varint(out, e.t - now); now = e.t;
-    if (e.on) out.push(0x80 | e.v, e.note); else out.push(e.v);
-  }
-  varint(out, 0); out.push(0xff);
+  writeEvents(out, events, fromTick);
   return Uint8Array.from(out);
 }
 
 // Whole pipeline: MIDI bytes -> song bytes + facts shown on the page.
 export function convert(bytes, maxBytes = Infinity) {
-  const { notes, drums, folded, name, tracks } = midiToNotes(bytes);
+  const { notes, drums, name, tracks } = midiToNotes(bytes);
   if (!notes.length) { const e = new Error(drums ? 'drums only' : 'no notes'); e.code = drums ? 'DRUMS_ONLY' : 'NO_NOTES'; throw e; }
   const { placed, dropped } = allocate(notes);
+  const folded = placed.filter(n => n.moved).length;   // count only notes that are played
   let { bytes: song, lengthTicks, events } = encode(placed);
   let truncatedAt = null, kept = placed.length;
   if (song.length > maxBytes) {                       // too long for flash: keep the start

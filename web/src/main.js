@@ -42,15 +42,18 @@ function drawWires() {
   const [b1x, b1y] = at(bz, '1');
   wire('M' + b1x + ' ' + b1y + 'V' + RAIL, ground, 2.5);
   // signal wires, nested so none cross: pin 3 -> piezo, pins 4..7 -> LEDs 1..4
+  // pin 3 -> resistor -> the piezo's red (+) lead: run down the right of the piezo and hook into the lead's tip
   const [p3x, p3y] = at(uno, '3'), [b2x, b2y] = at(bz, '2');
-  wire('M' + p3x + ' ' + p3y + 'V74H' + b2x + 'V' + b2y, '#1C1B18');
+  const k = $('scene').getBoundingClientRect().width / SW || 1;
+  const side = Math.round(parseFloat(bz.style.left) + bz.getBoundingClientRect().width / k + 6);
+  wire('M' + p3x + ' ' + p3y + 'V74H' + side + 'V' + (b2y + 10) + 'H' + b2x + 'V' + b2y, '#1C1B18');
   for (let v = 0; v < 4; v++) {
     const [px, py] = at(uno, String(4 + v)), [ax, ay] = at(leds[v], 'A');
     wire('M' + px + ' ' + py + 'V' + (60 - v * 14) + 'H' + ax + 'V' + ay, VOICE[v]);
     resistor(ax, 118, ['#D33', '#D33', '#7A4A22']);                     // 220 ohm: red red brown
     parts.push('<text class="lbl" x="' + (ax + 6) + '" y="228">' + (v + 1) + '</text>');
   }
-  resistor(b2x, 93, ['#7A4A22', '#1C1B18', '#7A4A22']);                  // 100 ohm: brown black brown
+  resistor(side, 118, ['#D33', '#D33', '#7A4A22']);                     // 220 ohm: red red brown
   svg.innerHTML = parts.join('');
 }
 function fitScene() {
@@ -102,27 +105,37 @@ const nowS = () => (FILM ? performance.now() / 1000 : ctx.currentTime);
 let pb = null;        // the playback in progress
 let playId = 0;
 
-async function play(from = 0) {
+// switching firmware mid-song: the old firmware's audio (already scheduled a few seconds ahead) keeps
+// playing while the new one warms up, and the new one takes over at the same point in the song
+async function play(from = 0, switching = false) {
   const id = ++playId;
-  stopAudio();
+  const old = switching && pb ? (pb.started ? pb : pb.carry) : null;
+  if (old) worker.postMessage({ type: 'stop' });
+  else stopAudio();
   setPlaying(true);
-  $('play').dataset.loading = '';
-  status('Starting the chip…');
+  if (!old) {
+    $('play').dataset.loading = '';
+    if (current && current === mine) $('playMine').textContent = 'Starting…';
+    status('Starting the chip…');
+  }
   try {
     ensureAudio();
     await ctx.resume();
     const f = FIRMWARE[mode];
-    levelFor(mode);
+    if (!old) levelFor(mode);
     const base = await loadHex(f.hex);
     if (!current) current = await loadPreset('adeste-fideles');
     if (id !== playId) return;
-    // switching firmware mid-song: the new firmware gets the rest of the song, from the same tick
+    // the new firmware gets the rest of the song, from the tick where it will take over
+    const lead = old ? Math.max(0, Math.min(1.5, old.nextT - nowS() - 0.15)) : 0;
+    const startAt = old ? nowS() + lead : 0;
+    if (old && old.segs[0]) from = old.segs[0].songT + Math.max(0, startAt - old.segs[0].at);
     const fromTick = from > 0.05 && from < current.seconds - 0.2 ? Math.floor(from / TICK_S) : 0;
     const song = fromTick ? encodeFrom(current.events, fromTick) : current.song;
     const offset = fromTick * TICK_S;
     const flash = patchSong(base, f.info.song.addr, fw.song_capacity, song);
     const len = current.seconds - offset + 0.4;
-    pb = { id, mode, offset, total: len, chunks: [], segs: [], leds: [], srcs: [], started: false, ended: false, rendered: 0, nextT: 0, speed: 0 };
+    pb = { id, mode, offset, total: len, chunks: [], segs: [], leds: [], srcs: [], started: false, ended: false, rendered: 0, nextT: 0, speed: 0, startAt, carry: old };
     worker.postMessage({ type: 'load', flash: flash.buffer, isrWord: f.isrWord, seconds: len, id, ahead: 4 }, [flash.buffer]);
   } catch (e) {
     delete $('play').dataset.loading;
@@ -152,8 +165,18 @@ worker.onmessage = (e) => {
 function startPlayback() {
   pb.started = true;
   delete $('play').dataset.loading;
-  document.body.dataset.playing = pb.mode;
-  pb.nextT = nowS() + 0.08;
+  pb.nextT = Math.max(nowS() + 0.08, pb.startAt || 0);
+  const o = pb.carry;
+  if (o) {                                   // hand over from the old firmware at nextT
+    for (const s of o.srcs) { try { s.stop(pb.nextT); } catch {} }
+    pb.leds = o.leds.filter((l) => l[0] < pb.nextT);
+    pb.segs = o.segs.filter((s) => s.at < pb.nextT);
+    if (o.film) pb.film = o.film.filter((c) => c.at < pb.nextT);
+    pb.carry = null;
+    if (gain) gain.gain.setValueAtTime(pb.mode === 'organ' ? 0.5 : 0.15, pb.nextT);
+    pb.modeAt = pb.nextT;
+  } else document.body.dataset.playing = pb.mode;
+  setPlaying(true);
   status(pb.mode === 'organ'
     ? 'The real firmware is running on an emulated ATmega328P. Each LED is one voice.'
     : 'tone() can sound one note at a time, so it plays the highest one. Its LEDs stay dark.');
@@ -165,14 +188,14 @@ function flush() {
   while (pb.chunks.length) {
     const c = pb.chunks.shift();
     if (pb.nextT < nowS() + 0.02) pb.nextT = nowS() + 0.06;  // ran dry: carry on
-    if (FILM) (pb.film ||= []).push({ at: pb.nextT, s: c.buf.getChannelData(0) });
+    if (FILM) (pb.film ||= []).push({ at: pb.nextT, s: c.buf.getChannelData(0), mode: pb.mode });
     else {
       const src = ctx.createBufferSource();
       src.buffer = c.buf; src.connect(input); src.start(pb.nextT);
       pb.srcs.push(src);
       src.onended = () => { const i = pb ? pb.srcs.indexOf(src) : -1; if (i >= 0) pb.srcs.splice(i, 1); };
     }
-    pb.segs.push({ at: pb.nextT, t: c.t, dur: c.buf.duration });
+    pb.segs.push({ at: pb.nextT, t: c.t, songT: pb.offset + c.t, w: pb.id, dur: c.buf.duration });
     for (const [lt, bits] of c.leds) pb.leds.push([pb.nextT + (lt - c.t), bits]);
     pb.nextT += c.buf.duration;
   }
@@ -180,7 +203,7 @@ function flush() {
 
 function stopAudio() {
   worker.postMessage({ type: 'stop' });
-  if (pb) for (const s of pb.srcs) { try { s.stop(); } catch {} }
+  for (const p of [pb, pb?.carry]) if (p) for (const s of p.srcs) { try { s.stop(); } catch {} }
   pb = null;
   delete document.body.dataset.playing;
   delete $('play').dataset.loading;
@@ -201,23 +224,26 @@ function status(t) { $('status').textContent = t; }
 const scope = $('scope'), sctx = scope.getContext('2d');
 let wave = null;
 function frame() {
-  if (pb && pb.started) {
+  const P = pb && (pb.started ? pb : pb.carry);   // while a firmware switch warms up, the old one carries on
+  if (P) {
     const now = nowS();
     let bits = null;
-    while (pb.leds.length && pb.leds[0][0] <= now) bits = pb.leds.shift()[1];
+    while (P.leds.length && P.leds[0][0] <= now) bits = P.leds.shift()[1];
     if (bits !== null) setLeds(bits);
-    while (pb.segs.length > 1 && pb.segs[1].at <= now) pb.segs.shift();
-    const seg = pb.segs[0];
-    if (seg && now - (pb.lastAllow || 0) > 0.5) { pb.lastAllow = now; worker.postMessage({ type: 'allow', upTo: seg.t + Math.max(0, now - seg.at) + 4 }); }
-    if (seg) $('time').textContent = clock(Math.max(0, Math.min(Math.round(current.seconds), pb.offset + seg.t + Math.max(0, now - seg.at)))) + ' / ' + total(current.seconds);
-    $('buzzer').hasSignal = now >= pb.segs[0]?.at;
-    if (pb.ended && !pb.chunks.length && now > pb.nextT + 0.05) { stop(); $('time').textContent = total(current.seconds); }
+    while (P.segs.length > 1 && P.segs[1].at <= now) P.segs.shift();
+    const seg = P.segs[0];
+    if (seg && seg.w === pb.id && P === pb && now - (P.lastAllow || 0) > 0.5) { P.lastAllow = now; worker.postMessage({ type: 'allow', upTo: seg.t + Math.max(0, now - seg.at) + 4 }); }
+    if (seg) $('time').textContent = clock(Math.max(0, Math.min(Math.round(current.seconds), seg.songT + Math.max(0, now - seg.at)))) + ' / ' + total(current.seconds);
+    if (P === pb && pb.modeAt && now >= pb.modeAt) { document.body.dataset.playing = pb.mode; pb.modeAt = 0; }
+    $('buzzer').hasSignal = now >= P.segs[0]?.at;
+    if (P === pb && pb.ended && !pb.chunks.length && now > pb.nextT + 0.05) { stop(); $('time').textContent = total(current.seconds); status('End of the song. A real Uno starts it again after a short pause.'); }
   }
   drawScope();
   requestAnimationFrame(frame);
 }
 function filmWave(now) {
-  const f = pb.film || [];
+  const P = pb.started ? pb : pb.carry;
+  const f = P.film || [];
   while (f.length > 1 && f[1].at <= now) f.shift();
   const c = f[0];
   if (!c || now < c.at) return false;
@@ -225,7 +251,7 @@ function filmWave(now) {
   let m = 0;
   for (let i = 0; i < n; i++) m += c.s[i0 + i];
   m /= n;
-  const g = pb.mode === 'organ' ? 0.5 : 0.15;
+  const g = (c.mode || P.mode) === 'organ' ? 0.5 : 0.15;
   for (let i = 0; i < n; i++) wave[i] = (c.s[i0 + i] - m) * g;
   return true;
 }
@@ -236,7 +262,8 @@ function drawScope() {
   sctx.clearRect(0, 0, w, h);
   sctx.strokeStyle = 'rgba(28,27,24,.12)'; sctx.lineWidth = 1;
   sctx.beginPath(); sctx.moveTo(0, h / 2 + 0.5); sctx.lineTo(w, h / 2 + 0.5); sctx.stroke();
-  if (!analyser || !pb || !pb.started) return;
+  const P = pb && (pb.started ? pb : pb.carry);
+  if (!analyser || !P) return;
   wave ||= new Float32Array(analyser.fftSize);
   if (FILM) { if (!filmWave(nowS())) return; } else analyser.getFloatTimeDomainData(wave);
   // start at a rising zero crossing so the trace holds still
@@ -257,7 +284,7 @@ for (const b of document.querySelectorAll('.switch button')) {
     if (mode === b.dataset.mode) return;
     mode = b.dataset.mode;
     for (const x of document.querySelectorAll('.switch button')) x.setAttribute('aria-checked', String(x === b));
-    if (pb || $('play').getAttribute('aria-pressed') === 'true') play(position());
+    if (pb || $('play').getAttribute('aria-pressed') === 'true') play(position(), true);
   });
 }
 function showInPlayer(s) {
@@ -270,7 +297,7 @@ function showInPlayer(s) {
 function position() {
   if (!pb || !pb.started || !pb.segs[0]) return 0;
   const seg = pb.segs[0];
-  return pb.offset + seg.t + Math.max(0, nowS() - seg.at);
+  return seg.songT + Math.max(0, nowS() - seg.at);
 }
 
 // ---------- your song ----------
@@ -285,6 +312,8 @@ async function useMidi(bytes, name, meta) {
   catch (e) {
     showError(e.code === 'DRUMS_ONLY' ? 'That file only has drum notes (MIDI channel 10). Drawer Organ plays pitched notes, so there is nothing for it to play.'
       : e.code === 'NO_NOTES' ? 'That MIDI file has no notes in it.'
+      : e.code === 'SMPTE' ? 'That MIDI file counts time in video frames (SMPTE), not beats. Export it again with normal (PPQ) timing.'
+      : e.code === 'TRUNCATED' ? 'That MIDI file is cut off before its end (an incomplete download?). Try the file again.'
       : 'That file could not be read as MIDI. Try a standard .mid file (type 0 or 1).');
     return;
   }
@@ -362,7 +391,7 @@ $('playMine').addEventListener('click', () => {
 {
   const H = numbers.headline, first = numbers.songs[0];
   const pct = (a, b) => Math.round((100 * a) / b) + '%';
-  $('proofSub').textContent = 'Three firmwares played the same ' + H.songs + ' carols (' + total(H.seconds_total) + ' of music) on the emulated chip: Drawer Organ, Playtune (the best-known multi-voice Arduino library, one timer and one pin per voice) and plain tone(). A note counts as heard when the chip starts it at the right pitch within ' + numbers.heard_window_ms + ' ms of the time in the MIDI file.';
+  $('proofSub').textContent = 'Three firmwares played the same ' + H.songs + ' carols (' + total(H.seconds_total) + ' of music) on the emulated chip: Drawer Organ, Playtune (the best-known multi-voice Arduino library, one timer and one pin per voice) and plain tone(). A note counts as started on time when the chip starts it at the right pitch within ' + numbers.heard_window_ms + ' ms of the time in the MIDI file. That is measured in the chip\'s memory, not with a microphone.';
   const of = (n) => nf.format(n) + ' of ' + nf.format(first.midi_notes) + ' notes';
   $('nOrgan').textContent = of(first.organ.notes_heard);
   $('nPt').textContent = of(first.playtune.notes_heard);
@@ -375,7 +404,7 @@ $('playMine').addEventListener('click', () => {
   const rows = [
     ['Notes sounding at once', H.voices, H.playtune_voices, H.baseline_voices],
     ['Pins used for sound', 1, H.playtune_pins, 1],
-    ['Notes heard, all ' + H.songs + ' carols (' + nf.format(H.notes_total) + ')', heardCell(H.organ_notes_heard), heardCell(H.playtune_notes_heard), heardCell(H.tone_notes_heard)],
+    ['Notes started on time, all ' + H.songs + ' carols (' + nf.format(H.notes_total) + ')', heardCell(H.organ_notes_heard), heardCell(H.playtune_notes_heard), heardCell(H.tone_notes_heard)],
     ['Latest note start vs the MIDI file', H.organ_timing_max_ms.toFixed(2) + ' ms', H.playtune_timing_max_ms.toFixed(2) + ' ms', H.tone_timing_max_ms.toFixed(2) + ' ms'],
     ['CPU time spent making sound', cpu(H.organ_cpu_pct), cpu(H.playtune_cpu_pct), cpu(toneCpu)],
     ['Firmware size, with “O Come, All Ye Faithful”', nf.format(numbers.firmware_flash_bytes.drawer_organ) + ' B', nf.format(numbers.firmware_flash_bytes.playtune_baseline) + ' B', nf.format(numbers.firmware_flash_bytes.tone_baseline) + ' B'],

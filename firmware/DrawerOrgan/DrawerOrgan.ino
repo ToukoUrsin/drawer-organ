@@ -2,7 +2,7 @@
   Drawer Organ — four-voice music from one Arduino pin and a piezo.
   ---------------------------------------------------------------
   Board : Arduino Uno (ATmega328P, 16 MHz)
-  Wiring: pin 3 --[100 ohm]--> piezo (+), piezo (-) --> GND
+  Wiring: pin 3 --[220 ohm]--> piezo (+), piezo (-) --> GND
           pins 4,5,6,7 --[220 ohm]--> LED (one per voice) --> GND
 
   How it works, in three layers:
@@ -26,9 +26,11 @@
 #include <avr/interrupt.h>
 #include "song.h"          // const uint8_t SONG[] PROGMEM  (generated)
 
-// ---------------- settings you may want to change -----------------
-const uint8_t AUDIO_PIN   = 3;   // OC2B: the only pins Timer2 can drive are 3 and 11
-const uint8_t FIRST_LED   = 4;   // voice LEDs on pins 4..7 (PORTD bits 4..7)
+// ---------------- pins (fixed by the hardware, see the notes) -----------------
+const uint8_t AUDIO_PIN   = 3;   // OC2B. setupAudio() drives OC2B/OCR2B directly, so moving the
+                                 // sound to pin 11 (OC2A) means changing those registers too
+const uint8_t FIRST_LED   = 4;   // voice LEDs on pins 4..7: envelopeTick() writes PORTD bits 4..7
+                                 // directly (mask 0x0F), so other pins need that line changed
 const uint8_t PEAK_VOL    = 60;  // loudness right after a note starts (4 x 60 = 240 < 255)
 const uint8_t SUSTAIN_VOL = 36;  // loudness a held note settles to (organ-like)
 const uint8_t RELEASE_STEP = 6;  // how fast a note fades after it ends, per tick

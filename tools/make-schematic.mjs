@@ -22,8 +22,8 @@ text(98, 205, 'ATmega328P', 'middle', MUTE, 12);
 const rows = [{ pin: 'D3', y: 70 }, { pin: 'D4', y: 132 }, { pin: 'D5', y: 180 }, { pin: 'D6', y: 228 }, { pin: 'D7', y: 276 }];
 for (const r of rows) text(176, r.y + 4, r.pin, 'end', INK, 13);
 text(111, 324, 'GND', 'middle', INK, 13);
-// D3 -> 100 ohm -> piezo -> bus
-line('M186 70H232'); resistor(232, 70, '100 Ω'); line('M292 70H384');
+// D3 -> 220 ohm -> piezo -> bus
+line('M186 70H232'); resistor(232, 70, '220 Ω'); line('M292 70H384');
 o.push('<rect x="384" y="56" width="10" height="28" fill="#FCFCFA" stroke="' + INK + '" stroke-width="2"/><path d="M398 56v28M380 56v28" stroke="' + INK + '" stroke-width="2"/>');
 line('M398 70H' + BUS); line('M380 70h4');
 text(412, 62, 'piezo (any passive disc)');
