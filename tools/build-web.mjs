@@ -10,7 +10,7 @@ await build({ entryPoints: ['web/src/worker.js'], bundle: true, minify: true, fo
 cpSync('web/public', 'dist', { recursive: true });
 cpSync('web/src/style.css', 'dist/style.css');
 cpSync('web/index.html', 'dist/index.html');
-for (const n of ['template', 'template_tone', 'DrawerOrgan', 'ToneBaseline']) cpSync('firmware/hex/' + n + '.hex', 'dist/fw/' + n + '.hex');
+for (const n of ['template', 'template_tone', 'DrawerOrgan', 'ToneBaseline', 'PlaytuneBaseline']) cpSync('firmware/hex/' + n + '.hex', 'dist/fw/' + n + '.hex');
 for (const f of readdirSync('songs')) cpSync('songs/' + f, 'dist/songs/' + f);
 cpSync('numbers.json', 'dist/numbers.json');
 const sizes = readdirSync('dist', { recursive: true }).map(f => f).sort();
