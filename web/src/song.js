@@ -73,7 +73,7 @@ export function allocate(notes) {
   notes = bassFirstWhenFull(notes);
   const busyUntil = new Array(VOICES).fill(-1);
   const lastNote = [72, 64, 55, 48];                  // start like a choir: S, A, T, B
-  const placed = [], dropped = [];
+  const placed = [], dropped = [], cut = [];
   const prev = new Array(VOICES).fill(null);
   for (const n of notes) {
     let best = -1, bestDist = 1e9;
@@ -82,7 +82,16 @@ export function allocate(notes) {
       const d = Math.abs(lastNote[v] - n.note);
       if (d < bestDist) { bestDist = d; best = v; }
     }
-    if (best < 0) { dropped.push(n); continue; }
+    if (best < 0) {
+      // All four busy. A note above or below everything sounding (a melody over held chords, or a
+      // new bass note) takes the voice of the oldest inner note, which is cut short. Otherwise it is dropped.
+      const on = prev.slice().sort((a, b) => a.note - b.note);
+      if (n.note > on[VOICES - 1].note || n.note < on[0].note) {
+        const victim = on.slice(1, VOICES - 1).sort((a, b) => a.t0 - b.t0)[0];
+        if (victim.t0 < n.t0) { victim.t1 = n.t0; best = victim.voice; cut.push(victim); }
+      }
+      if (best < 0) { dropped.push(n); continue; }
+    }
     // Same voice restarting right as its last note ends: end the old note one tick
     // early so the new one is heard as a fresh attack, not one long tone.
     const p = prev[best];
@@ -93,7 +102,7 @@ export function allocate(notes) {
     placed.push(q);
     prev[best] = q;
   }
-  return { placed, dropped };
+  return { placed, dropped, cut };
 }
 
 function bassFirstWhenFull(notes) {
@@ -167,7 +176,7 @@ export function encodeFrom(events, fromTick) {
 export function convert(bytes, maxBytes = Infinity) {
   const { notes, drums, name, tracks, noEnd } = midiToNotes(bytes);
   if (!notes.length) { const e = new Error(drums ? 'drums only' : 'no notes'); e.code = drums ? 'DRUMS_ONLY' : 'NO_NOTES'; throw e; }
-  const { placed, dropped } = allocate(notes);
+  const { placed, dropped, cut } = allocate(notes);
   const folded = placed.filter(n => n.moved).length;   // count only notes that are played
   let { bytes: song, lengthTicks, events } = encode(placed);
   let truncatedAt = null, kept = placed.length;
@@ -181,7 +190,7 @@ export function convert(bytes, maxBytes = Infinity) {
   }
   return {
     song, events, name, tracks, drums, folded, kept, noEnd,
-    notes: notes.length, placed: placed.length, dropped: dropped.length,
+    notes: notes.length, placed: placed.length, dropped: dropped.length, cut: cut.length,
     seconds: lengthTicks * TICK_S, truncatedAt,
   };
 }

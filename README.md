@@ -45,7 +45,7 @@ node tools/measure.mjs           # runs all three .hex files on avr8js for every
 - **One pin, four voices.** Timer2 runs a 62.5 kHz fast PWM on pin 3 (OC2B): the piezo can't follow 62.5 kHz, so the PWM duty acts as an 8-bit DAC.
 - **The mixer.** Timer1 fires an interrupt 15,625 times a second. Each time, four 16-bit phase accumulators step forward (one per voice); a voice whose square wave is high adds its volume. The sum goes to `OCR2B`. That's 22.6% of the CPU.
 - **Envelope and LEDs.** Every 64 samples (4.1 ms, the song's tick) each voice's volume decays from attack to sustain, like an organ pipe settling. Pins 4–7 light one LED per sounding voice.
-- **Song format.** A MIDI file becomes a byte stream: a variable-length delay in ticks, then "voice v starts note n" or "voice v stops". A converter assigns notes to the four voices (the free voice nearest in pitch) and drops a note only when four are already sounding (in a bigger chord it keeps the top note and the bass). "O Come, All Ye Faithful" is 1,126 bytes for 80 s.
+- **Song format.** A MIDI file becomes a byte stream: a variable-length delay in ticks, then "voice v starts note n" or "voice v stops". A converter assigns notes to the four voices (the free voice nearest in pitch) and drops a note only when four are already sounding (in a bigger chord it keeps the top note and the bass, and a new top or bass note over four held ones cuts the oldest inner note short). "O Come, All Ye Faithful" is 1,126 bytes for 80 s.
 - **The web page** patches the song bytes into a prebuilt .hex (the `SONG` array's address comes from the ELF symbol table), so it needs no compiler. It runs the .hex on [avr8js](https://github.com/wokwi/avr8js) in a Web Worker, and plays pin 3's signal through Web Audio.
 
 ```
@@ -87,7 +87,7 @@ Parts: an Arduino Uno (or Nano / Pro Mini at 16 MHz) and its USB cable, a **pass
 
 ## Limits
 
-- Takes standard MIDI files (type 0 or 1; type 2 is refused). Four voices: when a chord has more notes than there are free voices, the top note and the bass are kept and inner notes are dropped (none were dropped in these carols). Drum parts (MIDI channel 10) are left out. The page says how many notes it dropped or changed.
+- Takes standard MIDI files (type 0 or 1; type 2 is refused). Four voices: when a chord has more notes than there are free voices, the top note and the bass are kept and inner notes are dropped (none were dropped in these carols). A melody or bass note that arrives while four notes are held takes over the oldest inner note, which is cut short. Drum parts (MIDI channel 10) are left out. The page says how many notes it dropped or changed.
 - Square waves only, with a fixed organ-like envelope; no velocity or instruments.
 - Notes outside MIDI 24–108 (C1–C8) are moved by octaves into that range (higher ones would alias at a 15.6 kHz sample rate).
 - Songs up to 28,672 bytes; longer songs keep their start.

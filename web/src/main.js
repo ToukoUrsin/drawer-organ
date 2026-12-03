@@ -362,6 +362,7 @@ async function useMidi(bytes, name, meta) {
   fact(String(c.tracks), c.tracks === 1 ? 'track' : 'tracks');
   const notes = [];
   if (c.dropped) notes.push(nf.format(c.dropped) + ' ' + (c.dropped === 1 ? 'note was' : 'notes were') + ' left out because four notes were already sounding.');
+  if (c.cut) notes.push(nf.format(c.cut) + ' held ' + (c.cut === 1 ? 'note was' : 'notes were') + ' cut short so a higher or lower note could play.');
   if (c.noEnd) notes.push('The file does not end ' + (c.noEnd === 1 ? 'its track' : c.noEnd + ' of its tracks') + ' properly, so it may be cut off. The page plays what it could read.');
   if (c.drums) notes.push(nf.format(c.drums) + ' drum ' + (c.drums === 1 ? 'note' : 'notes') + ' (MIDI channel 10) left out: the organ plays pitched notes only.');
   if (c.folded) notes.push(nf.format(c.folded) + ' ' + (c.folded === 1 ? 'note' : 'notes') + ' outside C1 to C8 moved by octaves into the range the organ plays cleanly.');
@@ -382,13 +383,18 @@ $('file').addEventListener('change', async (e) => {
 const drop = $('drop');
 for (const t of ['dragenter', 'dragover']) drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); });
 for (const t of ['dragleave', 'drop']) drop.addEventListener(t, () => drop.classList.remove('over'));
+// a file dropped anywhere on the page is read too, instead of the browser opening it
+for (const t of ['dragover', 'drop']) window.addEventListener(t, (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+window.addEventListener('drop', (e) => { if (!drop.contains(e.target) && e.dataTransfer?.files[0]) takeFile(e.dataTransfer.files[0]); });
 drop.addEventListener('drop', async (e) => {
   e.preventDefault();
-  const f = e.dataTransfer.files[0];
+  takeFile(e.dataTransfer.files[0]);
+});
+async function takeFile(f) {
   if (!f) return;
   if (f.size > 2_000_000) { showError('That file is over 2 MB; MIDI songs are usually under 100 KB.'); return; }
   await useMidi(new Uint8Array(await f.arrayBuffer()), f.name.replace(/\.(mid|midi)$/i, ''), 'your MIDI file');
-});
+}
 {
   const p = $('presets');
   const lead = document.createElement('span'); lead.className = 'lead'; lead.textContent = 'Or try a carol:';

@@ -90,10 +90,11 @@ test('notes moved by octaves are counted only if they are played', () => {
   assert.equal(c.dropped, 1);
   assert.equal(c.placed, 4);
   assert.equal(c.folded, 1);
-  // when the out-of-range note is the one dropped, it is not counted as moved
+  // a low note arriving under a held four-note chord takes an inner voice instead of being dropped
   const d = convert(makeMidi([[0, 4, 72], [0, 4, 67], [0, 4, 64], [0, 4, 60], [1, 2, 12]]));
-  assert.equal(d.dropped, 1);
-  assert.equal(d.folded, 0);
+  assert.equal(d.dropped, 0);
+  assert.equal(d.cut, 1);
+  assert.equal(d.folded, 1);
 });
 
 test('starting mid-song restarts the notes already sounding, so a firmware switch has no gap', () => {
@@ -134,4 +135,11 @@ test('a chord with more than four notes keeps its top and bass; type 2 files are
   const b = new Uint8Array(readFileSync('songs/adeste-fideles.mid'));
   b[9] = 2;
   assert.throws(() => midiToNotes(b), (e) => e.code === 'FORMAT');
+});
+
+test('a melody over a held four-note chord takes an inner voice instead of being dropped', () => {
+  const c = convert(makeMidi([[0, 8, 48], [0, 8, 55], [0, 8, 60], [0, 8, 64], [1, 1, 67], [2, 1, 69], [3, 1, 71], [4, 2, 72]]));
+  assert.equal(c.dropped, 0);
+  assert.equal(c.placed, 8);
+  assert.ok(c.cut >= 1);
 });

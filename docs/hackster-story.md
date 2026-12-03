@@ -85,7 +85,7 @@ This takes 22.6% of the CPU, measured; the rest is free for reading the song.
 
 **Envelope and LEDs.** Every 64 samples (4.1 ms, one song tick) each voice's volume falls from its attack level towards a sustain level, so notes start bright and settle like an organ pipe. The main loop reads the next song event when it is due and lights the LED of each sounding voice.
 
-**Song format.** Each event is a variable-length delay in ticks, then "voice v starts note n" or "voice v stops". The converter gives each MIDI note the free voice closest in pitch (so melodic lines stay on one voice) and drops a note only when four are already sounding (none in these carols; in a bigger chord it keeps the top note and the bass). "O Come, All Ye Faithful" is 1,126 bytes for 80 seconds.
+**Song format.** Each event is a variable-length delay in ticks, then "voice v starts note n" or "voice v stops". The converter gives each MIDI note the free voice closest in pitch (so melodic lines stay on one voice) and drops a note only when four are already sounding (none in these carols; in a bigger chord it keeps the top note and the bass, and a new top or bass note over four held ones cuts the oldest inner note short). "O Come, All Ye Faithful" is 1,126 bytes for 80 seconds.
 
 **The web page** keeps a prebuilt .hex with a 28,672-byte song area; it finds that area's address in the compiled ELF symbol table and writes your song's bytes into it, so it needs no compiler. Then it runs the .hex on avr8js in a Web Worker and plays pin 3 through Web Audio.
 
@@ -107,7 +107,7 @@ Playtune (measured above) plays up to 3 voices with one timer and one pin each, 
 ## Limits
 
 - Square waves with one fixed envelope; no velocity or instruments.
-- Four voices: in a chord with more notes than free voices, the top note and the bass are kept and inner notes dropped. Drums are left out.
+- Four voices: in a chord with more notes than free voices, the top note and the bass are kept and inner notes dropped. A melody or bass note that arrives while four notes are held takes over the oldest inner note, which is cut short. Drums are left out.
 - Rests longer than about 4.5 minutes are split into shorter waits.
 - Notes outside MIDI 24 to 108 move by octaves into that range.
 - 22.6% of the CPU goes to sound.
